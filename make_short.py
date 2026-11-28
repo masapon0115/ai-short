@@ -130,7 +130,7 @@ class Short:
                 self.voices.append(p)
                 k = (vd * 0.8) / max(0.1, dur - 1.0)
                 for e in els: e[5] = round(float(e[5]) * max(1.0, k), 2)
-                dur = round(vd + VOICE_LEAD + 0.45, 2)
+                dur = round(vd + VOICE_LEAD + 0.2, 2)      # 行と行の間を空けすぎない（たどたどしさの原因）
             # 見出しの位置を、イラストの下の文字エリアに詰める
             y0 = els[0][4]
             sc["layers"] = [(text_layer(t, FB if fw == "B" else FM, int(sz * 0.8), COLORS.get(c, WHITE)),
@@ -168,12 +168,7 @@ class Short:
         tl = lt - (TEXT_DELAY if i > 0 else 0.0)          # 前の場面の文字が消えてから出す
         illus.CUR_LT = lt if i == 0 else 99.0          # キャラが歩いて登場するのは最初の場面だけ
         illus.ENTER_FROM = -1
-        il = parts.draw_recipe(s.get("art", {}), lt, gt)
-        # ゆっくり寄っていくカメラ（小数点以下の位置まで補間してガタつきを防ぐ）
-        z = 1.0 + 0.035 * ease_io(min(1.0, lt / max(1.0, s["dur"])))
-        cw, ch = il.width / z, il.height / z
-        x0, y0 = (il.width - cw) / 2, (il.height - ch) * 0.55
-        il = il.resize(il.size, Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch))
+        il = parts.draw_recipe(s.get("art", {}), lt, gt, s["dur"])   # 寄ったり引いたりのカメラ込み
         if i == 0:
             il = with_alpha(il, ease(lt / 0.35))
         illus._composite(lay, il, 0, 200)
@@ -223,6 +218,7 @@ class Short:
         return np.cumsum([0] + [s["dur"] for s in self.scenes])
 
     def preview(self, outdir):
+        parts.PREVIEW_WIDE = True          # 確認用：寄らずに全体（はみ出し・重なりを見るため）
         st = self.starts()
         paths = []
         for i, s in enumerate(self.scenes):

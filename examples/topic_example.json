@@ -88,7 +88,7 @@
     ]
    ],
    "art": {
-    "robot": "open",
+    "robot": null,
     "props": [
      {
       "type": "phone",
@@ -135,14 +135,13 @@
     ]
    ],
    "art": {
-    "robot": "open",
+    "robot": null,
     "props": [
      {
       "type": "store",
       "label": "いつものネットショップ"
      }
-    ],
-    "arrow": true
+    ]
    }
   },
   {
@@ -183,7 +182,7 @@
     ]
    ],
    "art": {
-    "robot": "think",
+    "robot": null,
     "props": [
      {
       "type": "fingerprint",
@@ -237,7 +236,7 @@
     ]
    ],
    "art": {
-    "robot": "open",
+    "robot": null,
     "props": [
      {
       "type": "card",
@@ -290,7 +289,7 @@
     ]
    ],
    "art": {
-    "robot": "think",
+    "robot": null,
     "props": [
      {
       "type": "flag_us",
@@ -342,7 +341,7 @@
     ]
    ],
    "art": {
-    "robot": "happy",
+    "robot": null,
     "props": [
      {
       "type": "slider",

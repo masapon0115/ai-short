@@ -346,52 +346,375 @@ PROPS = {
     "robot":       lambda d, x, y, sc, t, lt, o: robot(d, x, y + 60 * sc, 1.05 * sc, t, o.get("mode", "open")),
 }
 
-def _layout(n):
-    """小物の配置（2倍解像度の画面上の中心座標と大きさ）。ロボットは左側"""
-    cx, cy = IW / 2, IH * 0.5
-    if n == 1: return [(cx + 380, cy, 1.4)]
-    if n == 2: return [(cx + 40, cy + 20, 1.0), (cx + 700, cy + 20, 1.0)]
-    return [(cx + 370, cy - 300, 0.8), (cx + 40, cy + 300, 0.8), (cx + 700, cy + 300, 0.8)]
+# ---- 追加の小物（ニュースでよく出るもの） -----------------------------------
+def browser(d, x, y, s, t, url=""):
+    """ブラウザの画面（ウェブサービス・サイト）"""
+    d.rounded_rectangle((x - 240*s, y - 180*s, x + 240*s, y + 180*s), 26*s, fill=(236, 240, 252))
+    d.rounded_rectangle((x - 240*s, y - 180*s, x + 240*s, y - 110*s), 26*s, fill=(200, 208, 232))
+    d.rectangle((x - 240*s, y - 135*s, x + 240*s, y - 110*s), fill=(200, 208, 232))
+    for k, c in enumerate([(255, 110, 110), (255, 200, 80), (110, 220, 140)]):
+        d.ellipse((x - 215*s + k * 38*s, y - 158*s, x - 191*s + k * 38*s, y - 134*s), fill=c)
+    d.rounded_rectangle((x - 90*s, y - 162*s, x + 220*s, y - 128*s), 17*s, fill=(250, 251, 255))
+    if url:
+        f = F(int(26*s)); d.text((x - 75*s, y - 160*s), url[:18], font=f, fill=(90, 100, 140))
+    d.rounded_rectangle((x - 205*s, y - 85*s, x + 205*s, y - 5*s), 14*s, fill=(140, 180, 255))
+    for k in range(3):
+        w = (360 - 90 * (k % 2)) * s
+        d.rounded_rectangle((x - 205*s, y + 20*s + k * 46*s, x - 205*s + w, y + 46*s + k * 46*s), 10*s, fill=(205, 212, 232))
+    g = (t * 0.6) % 1                                   # 読み込み中のバー
+    d.rounded_rectangle((x - 205*s, y + 158*s, x - 205*s + 410*s * g, y + 168*s), 5*s, fill=(120, 210, 255))
 
-def draw_recipe(art, lt, gt):
-    """場面の "art" 指定からイラストを描く（物は立体化、文字は平らなまま重ねる）"""
+def code(d, x, y, s, t, title=""):
+    """コードの編集画面（プログラム・開発）"""
+    d.rounded_rectangle((x - 240*s, y - 190*s, x + 240*s, y + 190*s), 24*s, fill=(26, 30, 54))
+    d.rounded_rectangle((x - 240*s, y - 190*s, x + 240*s, y - 130*s), 24*s, fill=(44, 50, 84))
+    d.rectangle((x - 240*s, y - 150*s, x + 240*s, y - 130*s), fill=(44, 50, 84))
+    if title:
+        f = F(int(34*s)); d.text((x - 210*s, y - 182*s), title[:14], font=f, fill=(255, 200, 90))
+    cols = [(120, 210, 255), (255, 200, 60), (190, 150, 255), (120, 230, 160), (255, 130, 170)]
+    shown = 1 + int((t * 2.2) % 9)                      # 1行ずつ打ち込まれていく
+    for k in range(min(shown, 7)):
+        ind = (k % 3) * 34*s
+        w = (140 + (k * 53) % 170) * s
+        yy = y - 105*s + k * 40*s
+        d.rounded_rectangle((x - 205*s + ind, yy, x - 205*s + ind + w, yy + 18*s), 9*s, fill=cols[k % 5])
+        if k == min(shown, 7) - 1 and int(t * 3) % 2:
+            d.rectangle((x - 195*s + ind + w, yy - 4*s, x - 185*s + ind + w, yy + 22*s), fill=(250, 250, 255))
+
+def magnifier(d, x, y, s, t):
+    """虫めがね（調査・分析・発見）"""
+    d.line((x + 85*s, y + 85*s, x + 215*s, y + 215*s), fill=(120, 90, 70), width=int(52*s))
+    d.ellipse((x - 175*s, y - 175*s, x + 135*s, y + 135*s), fill=(210, 215, 235))
+    d.ellipse((x - 145*s, y - 145*s, x + 105*s, y + 105*s), fill=(150, 215, 255, 200))
+    d.chord((x - 120*s, y - 125*s, x + 20*s, y + 15*s), 140, 250, fill=(255, 255, 255, 170))
+
+def cloud(d, x, y, s, t):
+    """クラウド"""
+    c = (240, 244, 255)
+    for (ox, oy, r) in ((-130, 30, 95), (-40, -45, 130), (90, -10, 110), (165, 50, 80)):
+        d.ellipse((x + (ox - r)*s, y + (oy - r)*s, x + (ox + r)*s, y + (oy + r)*s), fill=c)
+    d.rounded_rectangle((x - 210*s, y + 20*s, x + 240*s, y + 130*s), 55*s, fill=c)
+
+def mail(d, x, y, s, t):
+    """メール"""
+    d.rounded_rectangle((x - 230*s, y - 150*s, x + 230*s, y + 150*s), 26*s, fill=(245, 247, 255))
+    d.line((x - 220*s, y - 135*s, x, y + 20*s, x + 220*s, y - 135*s), fill=(160, 170, 210), width=int(18*s), joint="curve")
+    d.ellipse((x + 150*s, y - 200*s, x + 250*s, y - 100*s), fill=(255, 90, 110))
+
+def calendar(d, x, y, s, t, txt=""):
+    """カレンダー（日付・期限）"""
+    d.rounded_rectangle((x - 200*s, y - 200*s, x + 200*s, y + 200*s), 30*s, fill=(250, 250, 255))
+    d.rounded_rectangle((x - 200*s, y - 200*s, x + 200*s, y - 90*s), 30*s, fill=(235, 80, 100))
+    d.rectangle((x - 200*s, y - 120*s, x + 200*s, y - 90*s), fill=(235, 80, 100))
+    for k in (-1, 1):
+        d.rounded_rectangle((x + k * 110*s - 14*s, y - 235*s, x + k * 110*s + 14*s, y - 165*s), 12*s, fill=(120, 130, 170))
+    if txt:
+        f = F(int((150 if len(txt) <= 3 else 100 if len(txt) <= 5 else 70) * s)); w = f.getlength(txt)
+        bb = f.getbbox(txt)
+        d.text((x - w/2, y + 50*s - (bb[1] + bb[3]) / 2), txt, font=f, fill=(40, 50, 90))
+    else:
+        for r in range(3):
+            for c in range(4):
+                d.rounded_rectangle((x - 160*s + c * 85*s, y - 60*s + r * 80*s, x - 110*s + c * 85*s, y - 20*s + r * 80*s), 8*s, fill=(205, 212, 232))
+
+def trophy(d, x, y, s, t):
+    """トロフィー（1位・記録・勝者）"""
+    gold, dk = (255, 205, 70), (220, 160, 40)
+    d.arc((x - 230*s, y - 170*s, x - 50*s, y + 30*s), 90, 270, fill=dk, width=int(30*s))
+    d.arc((x + 50*s, y - 170*s, x + 230*s, y + 30*s), 270, 90, fill=dk, width=int(30*s))
+    d.chord((x - 170*s, y - 330*s, x + 170*s, y + 70*s), 0, 180, fill=gold)
+    d.rectangle((x - 170*s, y - 200*s, x + 170*s, y - 130*s), fill=gold)
+    d.rectangle((x - 30*s, y + 60*s, x + 30*s, y + 140*s), fill=dk)
+    d.rounded_rectangle((x - 130*s, y + 130*s, x + 130*s, y + 200*s), 16*s, fill=(120, 90, 60))
+    g = 0.5 + 0.5 * math.sin(t * 3)
+    d.polygon([(x, y - 120*s), (x + 22*s, y - 72*s), (x + 72*s, y - 66*s), (x + 34*s, y - 32*s), (x + 45*s, y + 18*s),
+               (x, y - 8*s), (x - 45*s, y + 18*s), (x - 34*s, y - 32*s), (x - 72*s, y - 66*s), (x - 22*s, y - 72*s)],
+              fill=(255, 250, 200) if g > 0.3 else (255, 235, 150))
+
+def database(d, x, y, s, t):
+    """データベース（データ・記憶）"""
+    for k in range(3):
+        cy = y + 110*s - k * 110*s
+        on = 0.5 + 0.5 * math.sin(t * 3 + k)
+        d.rectangle((x - 180*s, cy - 50*s, x + 180*s, cy + 50*s), fill=(70, 100, 170))
+        d.ellipse((x - 180*s, cy + 10*s, x + 180*s, cy + 90*s), fill=(70, 100, 170))
+        d.ellipse((x - 180*s, cy - 90*s, x + 180*s, cy - 10*s), fill=(120, 160, 230))
+        d.ellipse((x + 110*s, cy + 15*s, x + 140*s, cy + 45*s), fill=(120, 240, 170) if on > 0.4 else (50, 80, 90))
+
+def gear(d, x, y, s, t, col=(170, 180, 210)):
+    """歯車（仕組み・設定・自動化）。回る"""
+    a0 = t * 0.9
+    pts = []
+    for k in range(40):
+        a = a0 + k * math.pi / 20
+        r = (190 if (k // 2) % 2 == 0 else 150) * s
+        pts.append((x + math.cos(a) * r, y + math.sin(a) * r))
+    d.polygon(pts, fill=col)
+    d.ellipse((x - 70*s, y - 70*s, x + 70*s, y + 70*s), fill=(60, 70, 110))
+
+def tag(d, x, y, s, t, txt="", col=(255, 200, 60)):
+    """文字のバッジ（製品名・数字・キーワードを大きく見せる）"""
+    f = F(int(110*s)); w = f.getlength(txt or "?"); bb = f.getbbox(txt or "?")
+    pw = max(w, 160*s) + 110*s
+    tc = (30, 30, 50) if sum(col[:3]) > 450 else (250, 250, 255)
+    d.rounded_rectangle((x - pw/2, y - 95*s, x + pw/2, y + 95*s), 95*s, fill=tuple(col[:3]))
+    d.text((x - w/2, y - (bb[1] + bb[3]) / 2), txt or "?", font=f, fill=tc)
+
+def news(d, x, y, s, t, title=""):
+    """新聞・ニュース記事"""
+    d.rounded_rectangle((x - 220*s, y - 230*s, x + 220*s, y + 230*s), 16*s, fill=(246, 244, 236))
+    d.rectangle((x - 190*s, y - 200*s, x + 190*s, y - 150*s), fill=(40, 44, 60))
+    f = F(int(36*s)); d.text((x - 180*s, y - 198*s), "NEWS", font=f, fill=(250, 250, 255))
+    if title:
+        f = F(int(62*s)); w = min(f.getlength(title), 380*s)
+        d.text((x - w/2, y - 135*s), title[:6], font=f, fill=(220, 60, 80))
+    d.rectangle((x - 190*s, y - 30*s, x - 10*s, y + 110*s), fill=(180, 196, 230))
+    for k in range(6):
+        d.line((x + 10*s, y - 20*s + k * 26*s, x + 190*s, y - 20*s + k * 26*s), fill=(170, 175, 195), width=int(8*s))
+    for k in range(3):
+        d.line((x - 190*s, y + 145*s + k * 26*s, x + 190*s, y + 145*s + k * 26*s), fill=(170, 175, 195), width=int(8*s))
+
+def bolt(d, x, y, s, t):
+    """電気・電力・スピード"""
+    g = 0.6 + 0.4 * math.sin(t * 5)
+    d.ellipse((x - 200*s, y - 200*s, x + 200*s, y + 200*s), fill=(255, 220, 80, int(40 * g)))
+    d.polygon([(x + 40*s, y - 230*s), (x - 130*s, y + 30*s), (x - 10*s, y + 30*s), (x - 60*s, y + 230*s),
+               (x + 130*s, y - 40*s), (x + 10*s, y - 40*s)], fill=(255, 215, 60))
+
+def car(d, x, y, s, t):
+    """車（自動運転）"""
+    d.rounded_rectangle((x - 260*s, y - 40*s, x + 260*s, y + 90*s), 40*s, fill=(80, 150, 255))
+    d.polygon([(x - 150*s, y - 40*s), (x - 80*s, y - 150*s), (x + 100*s, y - 150*s), (x + 170*s, y - 40*s)], fill=(80, 150, 255))
+    d.polygon([(x - 120*s, y - 50*s), (x - 70*s, y - 125*s), (x - 5*s, y - 125*s), (x - 5*s, y - 50*s)], fill=(200, 230, 255))
+    d.polygon([(x + 15*s, y - 50*s), (x + 15*s, y - 125*s), (x + 90*s, y - 125*s), (x + 140*s, y - 50*s)], fill=(200, 230, 255))
+    d.ellipse((x + 215*s, y - 10*s, x + 255*s, y + 25*s), fill=(255, 240, 160))
+    for wx in (x - 150*s, x + 150*s):
+        d.ellipse((wx - 62*s, y + 30*s, wx + 62*s, y + 154*s), fill=(40, 44, 60))
+        d.ellipse((wx - 28*s, y + 64*s, wx + 28*s, y + 120*s), fill=(190, 196, 215))
+        a = -t * 6
+        d.line((wx, y + 92*s, wx + math.cos(a) * 26*s, y + 92*s + math.sin(a) * 26*s), fill=(90, 96, 120), width=int(8*s))
+
+def video(d, x, y, s, t):
+    """動画・映像"""
+    d.rounded_rectangle((x - 250*s, y - 160*s, x + 250*s, y + 160*s), 30*s, fill=(40, 46, 80))
+    d.rounded_rectangle((x - 225*s, y - 135*s, x + 225*s, y + 135*s), 18*s, fill=(70, 90, 150))
+    g = 1 + 0.06 * math.sin(t * 4)
+    d.ellipse((x - 85*s*g, y - 85*s*g, x + 85*s*g, y + 85*s*g), fill=(255, 90, 110))
+    d.polygon([(x - 28*s, y - 45*s), (x + 50*s, y), (x - 28*s, y + 45*s)], fill=(255, 255, 255))
+
+def map_pin(d, x, y, s, t):
+    """場所・地域・拠点"""
+    d.ellipse((x - 120*s, y + 170*s, x + 120*s, y + 220*s), fill=(0, 0, 0, 60))
+    d.polygon([(x - 120*s, y - 60*s), (x, y + 200*s), (x + 120*s, y - 60*s)], fill=(255, 80, 100))
+    d.ellipse((x - 150*s, y - 240*s, x + 150*s, y + 60*s), fill=(255, 80, 100))
+    d.ellipse((x - 60*s, y - 150*s, x + 60*s, y - 30*s), fill=(255, 240, 240))
+
+def arrow_big(d, x, y, s, t, col=(120, 210, 255)):
+    """大きな矢印（→ 変化・移行）"""
+    off = math.sin(t * 3) * 14*s
+    d.polygon([(x - 220*s + off, y - 60*s), (x + 60*s + off, y - 60*s), (x + 60*s + off, y - 150*s), (x + 230*s + off, y),
+               (x + 60*s + off, y + 150*s), (x + 60*s + off, y + 60*s), (x - 220*s + off, y + 60*s)], fill=tuple(col[:3]))
+
+def big_text_count(d, x, y, s, t, lt, txt="?", col=ACC, appear=0.0, count=False):
+    """大きな文字。count=True なら数字が0から数え上がる"""
+    import re
+    if count:
+        m = re.search(r"\d[\d,]*(\.\d+)?", txt)
+        if m:
+            raw = m.group(0)
+            val = float(raw.replace(",", ""))
+            dec = len(m.group(1)) - 1 if m.group(1) else 0
+            f = ease((lt - appear) / 1.1)
+            v = val * f
+            s_v = f"{v:,.{dec}f}" if "," in raw else f"{v:.{dec}f}"
+            txt = txt[:m.start()] + s_v + txt[m.end():]
+    big_text(d, x, y, s, t, txt=txt, col=col)
+
+# ---- 小物の一覧（名前 → 描き方）。sc=1で縦横およそ450px（2倍解像度の画面上） ----
+PROPS.update({
+    "browser":   lambda d, x, y, sc, t, lt, o: browser(d, x, y, 1.0 * sc, t, url=o.get("text", "")),
+    "code":      lambda d, x, y, sc, t, lt, o: code(d, x, y, 1.0 * sc, t, title=o.get("text", "")),
+    "magnifier": _P(magnifier, 1.1),
+    "cloud":     _P(cloud, 1.1),
+    "mail":      _P(mail, 1.0),
+    "calendar":  lambda d, x, y, sc, t, lt, o: calendar(d, x, y, 1.0 * sc, t, txt=o.get("text", "")),
+    "trophy":    _P(trophy, 1.0),
+    "database":  _P(database, 1.1),
+    "gear":      lambda d, x, y, sc, t, lt, o: gear(d, x, y, 1.1 * sc, t),
+    "tag":       lambda d, x, y, sc, t, lt, o: tag(d, x, y, 1.0 * sc, t, txt=o.get("text", ""), col=tuple(o.get("color", ACC))),
+    "news":      lambda d, x, y, sc, t, lt, o: news(d, x, y, 1.0 * sc, t, title=o.get("text", "")),
+    "bolt":      _P(bolt, 1.0),
+    "car":       _P(car, 0.9),
+    "video":     _P(video, 0.95),
+    "map_pin":   _P(map_pin, 1.0),
+    "arrow":     lambda d, x, y, sc, t, lt, o: arrow_big(d, x, y, 1.0 * sc, t, col=tuple(o.get("color", (120, 210, 255)))),
+})
+FLAT = {"big_text", "chat", "tag", "code", "browser", "news", "calendar"}   # 立体の陰影を付けない（文字をくっきり）
+
+# ---- 場面の組み立て -------------------------------------------------------
+def _layout(n):
+    """小物の配置（2倍解像度の画面上の中心座標と大きさ）。画面の横いっぱいを使う"""
+    cy = IH * 0.5
+    if n == 1: return [(IW * 0.5, cy - 20, 1.75)]
+    if n == 2: return [(IW * 0.28, cy, 1.3)]  + [(IW * 0.72, cy, 1.3)]
+    return [(IW * 0.18, cy, 1.02), (IW * 0.5, cy, 1.02), (IW * 0.82, cy, 1.02)]
+
+PREVIEW_WIDE = False   # 確認用の静止画では寄らずに全体を写す
+
+def _delays(props):
+    return [float(p.get("delay", 0.2 + 0.5 * k)) for k, p in enumerate(props)]
+
+def camera(art, props, lay, lt, dur):
+    """寄ったり引いたり。小物が出るたびにそこへ寄り、最後は全体へ引く。返り値 (中心x, 中心y, 倍率)"""
+    W0, H0 = IW / 2, IH / 2
+    mode = art.get("zoom", "auto")
+    if mode in ("none", False) or not props or PREVIEW_WIDE:
+        return W0, H0, 1.0
+    keys = [(0.0, W0, H0, 1.0)]
+    if len(props) == 1:
+        x, y, sc = lay[0]
+        keys += [(min(2.2, dur * 0.45), x, y + 40, 1.22), (max(2.3, dur - 1.6), x, y + 40, 1.22), (dur, W0, H0, 1.02)]
+    else:
+        tprev = -9.0
+        for k, (dl, (x, y, sc)) in enumerate(zip(_delays(props), lay)):
+            t0 = max(dl + 0.1, tprev + 1.5)
+            if t0 + 1.1 > dur - 1.4: break
+            z = 1.26 if len(props) == 3 else 1.2
+            keys += [(t0 + 0.55, x, y + 60 * sc, z), (t0 + 1.25, x, y + 60 * sc, z)]
+            tprev = t0
+        last = keys[-1][0]
+        keys += [(min(dur, last + 0.8), W0, H0, 1.0), (dur, W0, H0, 1.05)]
+    keys.sort(key=lambda k: k[0])
+    if lt <= keys[0][0]: return keys[0][1:]
+    for (ta, xa, ya, za), (tb, xb, yb, zb) in zip(keys, keys[1:]):
+        if lt <= tb:
+            f = (lt - ta) / max(1e-3, tb - ta)
+            f = f * f * (3 - 2 * f)
+            return xa + (xb - xa) * f, ya + (yb - ya) * f, za + (zb - za) * f
+    return keys[-1][1:]
+
+def _prop_layer(fn, opts, sc, gt, lt, size):
+    """小物を1つ、専用の透明レイヤーに描く（回転・拡大・揺れを付けるため）"""
+    lay = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    fn(ImageDraw.Draw(lay, "RGBA"), size / 2, size / 2, sc, gt, lt, opts)
+    return lay
+
+def _flow(o, a, b, ra, rb, gt, e, col=(120, 210, 255)):
+    """小物aから小物bへ、光の粒が流れる矢印（データ・お金・情報の移動）"""
+    (xa, ya), (xb, yb) = a, b
+    dx, dy = xb - xa, yb - ya
+    L = math.hypot(dx, dy) or 1
+    ux, uy = dx / L, dy / L
+    x0, y0 = xa + ux * ra, ya + uy * ra
+    x1, y1 = xb - ux * rb, yb - uy * rb
+    L2 = math.hypot(x1 - x0, y1 - y0)
+    if L2 < 40: return
+    xe, ye = x0 + (x1 - x0) * e, y0 + (y1 - y0) * e
+    o.line((x0, y0, xe, ye), fill=col + (90,), width=10)
+    for k in range(4):                                   # 流れる光の粒
+        f = ((gt * 0.8 + k / 4) % 1) * e
+        px, py = x0 + (x1 - x0) * f, y0 + (y1 - y0) * f
+        o.ellipse((px - 26, py - 26, px + 26, py + 26), fill=col + (70,))
+        o.ellipse((px - 13, py - 13, px + 13, py + 13), fill=(255, 255, 255, 230))
+    if e > 0.95:
+        ang = math.atan2(y1 - y0, x1 - x0)
+        o.polygon([(x1 + math.cos(ang) * 34, y1 + math.sin(ang) * 34),
+                   (x1 + math.cos(ang + 2.4) * 40, y1 + math.sin(ang + 2.4) * 40),
+                   (x1 + math.cos(ang - 2.4) * 40, y1 + math.sin(ang - 2.4) * 40)], fill=col + (230,))
+
+def mascot(art, lt, gt):
+    """案内役のキャラ（小さく左上に）。art の "robot" が null なら出さない。返り値 1080x680 RGBA か None"""
+    from illus import shade3d
+    mode = art.get("robot")
+    if not mode: return None
+    im = Image.new("RGBA", (IW, IH), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im, "RGBA")
+    robot(d, 200, 150, 0.42, gt, mode)
+    if mode == "sleep": zzz(d, 330, 40, gt, 0.6)
+    out = shade3d(im.crop((0, 0, 1000, 600)).resize((500, 300), Image.LANCZOS), r_fine=3, r_broad=10)
+    big = Image.new("RGBA", (1080, 680), (0, 0, 0, 0))
+    big.alpha_composite(out, (0, 0))
+    if art.get("bubble"):
+        e = ease((lt - 0.5) / 0.4)
+        if e > 0:
+            bd = ImageDraw.Draw(big, "RGBA")
+            txt = art["bubble"]; f = F(40); w = f.getlength(txt)
+            bx0, by0 = 175, 18
+            bd.rounded_rectangle((bx0, by0, bx0 + w + 50, by0 + 70), 26, fill=(255, 255, 255, int(240 * e)))
+            bd.polygon([(bx0 + 8, by0 + 50), (bx0 - 18, by0 + 74), (bx0 + 30, by0 + 62)], fill=(255, 255, 255, int(240 * e)))
+            bd.text((bx0 + 25, by0 + 10), txt, font=f, fill=(50, 50, 80, int(255 * e)))
+    return big
+
+def draw_recipe(art, lt, gt, dur=6.0):
+    """場面の "art" 指定からイラストを描く（物は立体化、文字は平らなまま重ねる）。返り値 1080x680 RGBA"""
     from illus import shade3d
     im = Image.new("RGBA", (IW, IH), (0, 0, 0, 0))
     ov = Image.new("RGBA", (IW, IH), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im, "RGBA")
     o = ImageDraw.Draw(ov, "RGBA")
-    cx, cy = IW / 2, IH * 0.52
     props = art.get("props", [])[:3]
-    mode = art.get("robot", "open")
-    if mode:
-        rx = cx - 560 if props else cx
-        robot(d, rx, cy + 60, 1.45 if props else 1.7, gt, mode)
-        if mode == "sleep": zzz(o, rx + 200, cy - 250, gt, 1.2)
     lay = _layout(len(props))
-    for k, (p_, (x, y, sc)) in enumerate(zip(props, lay)):
-        u = (lt - float(p_.get("delay", 0.2 + 0.5 * k))) / 0.6
+    dls = _delays(props)
+    flows = art.get("flow") or ([[0, 1]] if art.get("arrow") and len(props) >= 2 else [])
+    vis = []
+    for k, (p_, (x, y, sc), dl) in enumerate(zip(props, lay, dls)):
+        u = (lt - dl) / 0.6
+        vis.append(u)
         if u <= 0: continue
         e = ease(u)
-        known = p_.get("type") in PROPS
-        fn = PROPS[p_["type"]] if known else PROPS["big_text"]
-        opts = {kk: vv for kk, vv in p_.items() if kk not in ("type", "label", "delay")} if known else {"text": "?"}
-        flat = p_.get("type") in ("big_text", "chat")
-        bob = math.sin(gt * 1.5 + k * 2.1) * 12 * e          # ふわふわ浮かぶ
-        fn(o if flat else d, x, y + bob - (1 - e) * 60, sc * (0.5 + 0.5 * _back(u)), gt, lt, opts)
+        typ = p_.get("type")
+        known = typ in PROPS
+        opts = {kk: vv for kk, vv in p_.items() if kk not in ("type", "label", "delay", "move", "from")} if known else {"text": "?"}
+        if typ == "big_text":
+            fn = lambda d, x_, y_, s_, t_, l_, o_: big_text_count(d, x_, y_, 1.0 * s_, t_, l_, txt=o_.get("text", "?"),
+                                                                  col=tuple(o_.get("color", ACC)), appear=dl, count=o_.get("count", False))
+        else:
+            fn = PROPS[typ] if known else PROPS["big_text"]
+        # 動き：登場（ぽんっ＋スライド）と、その後の動き（float/shake/spin/pulse）
+        move = p_.get("move", {"warning": "shake", "gear": "none", "no_sign": "pulse", "bolt": "pulse"}.get(typ, "float"))
+        frm = p_.get("from")
+        dx = dy = 0.0; rot = 0.0; z = 0.5 + 0.5 * _back(u)
+        if frm:
+            dist = (1 - e) * 700
+            dx, dy = {"left": (-dist, 0), "right": (dist, 0), "top": (0, -dist), "bottom": (0, dist)}.get(frm, (0, 0))
+            z = 1.0
+        if move == "float":
+            dy += math.sin(gt * 1.5 + k * 2.1) * 14 * e; rot = math.sin(gt * 1.1 + k) * 2.0 * e
+        elif move == "shake":
+            dx += math.sin(gt * 31) * 9 * e * (0.5 + 0.5 * math.sin(gt * 2.3) ** 2); rot = math.sin(gt * 23) * 2.5 * e
+        elif move == "spin":
+            rot = -gt * 40
+        elif move == "pulse":
+            z *= 1 + 0.06 * math.sin(gt * 4.0)
+        size = int(1100 * sc) + 40
+        pl = _prop_layer(fn, opts, sc, gt, lt, size)
+        if abs(z - 1) > 0.003:
+            nz = max(2, int(size * z)); pl = pl.resize((nz, nz), Image.BICUBIC)
+        if abs(rot) > 0.15:
+            pl = pl.rotate(rot, resample=Image.BICUBIC)
+        target = ov if typ in FLAT else im
+        _composite_c(target, pl, x + dx, y + dy)
         if p_.get("label"):
-            label(o, x, y + 290 * sc + 20, p_["label"], 52 if len(props) > 1 else 64, alpha=ease((u - 0.3) / 0.7))
-    if art.get("arrow") and props and mode:
-        e = ease((lt - 0.4) / 0.6)
-        x0 = cx - 330
-        x1 = lay[0][0] - 280 * lay[0][2]
-        if e > 0 and x1 > x0: dash_arrow(o, x0, cy - 40, x0 + (x1 - x0) * e, cy - 40, gt)
-    if art.get("bubble") and mode:
-        e = ease((lt - 0.6) / 0.4)
-        if e > 0:
-            txt = art["bubble"]; f = F(84); w = f.getlength(txt)
-            bx0 = (cx - 560 if props else cx) - 60
-            bubble(o, bx0, 40, bx0 + w + 120, 250, int(255 * e))
-            o.text((bx0 + 60, 95), txt, font=f, fill=(50, 50, 80, int(255 * e)))
-    out = shade3d(im.resize((1080, 680), Image.LANCZOS))
-    out.alpha_composite(ov.resize((1080, 680), Image.LANCZOS))
+            label(o, x, y + 290 * sc + 20, p_["label"], 54 if len(props) > 1 else 68, alpha=ease((u - 0.3) / 0.7))
+    for (a, b) in flows:                                     # 小物どうしをつなぐ流れ
+        if a < len(props) and b < len(props) and vis[a] > 0 and vis[b] > 0:
+            e = ease(min(vis[a], vis[b]) - 0.3)
+            if e > 0:
+                _flow(o, lay[a][:2], lay[b][:2], 260 * lay[a][2], 260 * lay[b][2], gt, e)
+    # カメラ（2倍の絵から切り出すので、寄ってもぼやけない）
+    cx, cy, z = camera(art, props, lay, lt, dur)
+    cw, ch = IW / z, IH / z
+    x0 = min(max(cx - cw / 2, 0), IW - cw); y0 = min(max(cy - ch / 2, 0), IH - ch)
+    box = (x0, y0, x0 + cw, y0 + ch)
+    out = shade3d(im.resize((1080, 680), Image.LANCZOS, box=box))
+    out.alpha_composite(ov.resize((1080, 680), Image.LANCZOS, box=box))
+    m = mascot(art, lt, gt)
+    if m is not None: out.alpha_composite(m)
     return out
+
+def _composite_c(dst, src, cx, cy):
+    """中心座標で貼る（はみ出しは切る）"""
+    x, y = int(round(cx - src.width / 2)), int(round(cy - src.height / 2))
+    sx0, sy0 = max(0, -x), max(0, -y)
+    sx1, sy1 = min(src.width, dst.width - x), min(src.height, dst.height - y)
+    if sx1 <= sx0 or sy1 <= sy0: return
+    dst.alpha_composite(src.crop((sx0, sy0, sx1, sy1)), (x + sx0, y + sy0))
