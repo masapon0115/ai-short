@@ -28,8 +28,31 @@ def ease(x):
     x = min(max(x, 0.0), 1.0)
     return 1 - (1 - x) ** 3
 
+def ease_io(x):
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3 - 2 * x)
+
+def back(x, k=1.9):
+    """行き過ぎてから戻る（アニメの「ぽんっ」）"""
+    x = min(max(x, 0.0), 1.0) - 1
+    return 1 + (k + 1) * x ** 3 + k * x ** 2
+
+TRANS = 0.42       # 場面の切り替え（秒）
+TEXT_DELAY = 0.22  # 切り替え時、前の文字が消えてから次の文字を出すまで（秒）
+
+def mix_rgba(a, b, f):
+    """2枚の透明レイヤーを、乗算済みアルファで正しく混ぜる（重なる部分が透けない）"""
+    A = np.asarray(a, np.float32) / 255.0
+    B = np.asarray(b, np.float32) / 255.0
+    pa, pb = A[..., :3] * A[..., 3:], B[..., :3] * B[..., 3:]
+    al = A[..., 3:] * (1 - f) + B[..., 3:] * f
+    rgb = (pa * (1 - f) + pb * f) / np.maximum(al, 1e-4)
+    out = np.concatenate([rgb, al], axis=2)
+    return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
+
 def with_alpha(im, a):
     if a >= 0.999: return im
+    if a <= 0.001: return Image.new("RGBA", im.size, (0, 0, 0, 0))
     r, g, b, al = im.split()
     return Image.merge("RGBA", (r, g, b, al.point(lambda v: int(v * a))))
 
@@ -70,53 +93,27 @@ def caption_layer(txt):
         d.text(((box.width - f.getlength(ln)) / 2, 26 + i * lh), ln, font=f, fill=WHITE + (255,))
     return box
 
-def make_music(path, dur, seed=0):
-    """明るいメジャー調のBGM。日付(seed)でキーとコード進行が変わる"""
-    sr = 44100
-    t = np.arange(int(sr * dur)) / sr
-    hz = lambda m: 440.0 * 2 ** ((m - 69) / 12)
-    MAJ, MIN = (0, 4, 7), (0, 3, 7)
-    progs = [[(0, MAJ), (7, MAJ), (9, MIN), (5, MAJ)],     # I-V-vi-IV
-             [(0, MAJ), (5, MAJ), (7, MAJ), (5, MAJ)],     # I-IV-V-IV
-             [(5, MAJ), (7, MAJ), (0, MAJ), (9, MIN)],     # IV-V-I-vi
-             [(0, MAJ), (9, MIN), (5, MAJ), (7, MAJ)]]     # I-vi-IV-V
-    prog = progs[seed % len(progs)]
-    key = 60 + [0, 2, 5, 7, -3][(seed // 4) % 5]          # C, D, F, G, A
-    beat = 60 / 116
-    bar = beat * 4
-    y = np.zeros_like(t)
-    nbars = int(math.ceil(dur / bar)) + 1
-    for bi in range(nbars):
-        root, q = prog[bi % 4]
-        st = bi * bar
-        env = np.clip((t - st) / 0.25, 0, 1) * np.clip((st + bar + 0.3 - t) / 0.3, 0, 1)
-        for iv in q:                                         # やわらかいパッド
-            f = hz(key + root + iv - 12)
-            y += env * (np.sin(2 * np.pi * f * t) + 0.25 * np.sin(4 * np.pi * f * t)) * 0.045
-        f = hz(key + root - 24)                              # ベース
-        y += env * np.sin(2 * np.pi * f * t) * 0.07
-        notes = [q[0], q[1], q[2], q[1] + 12 if False else q[2], q[0] + 12, q[2], q[1], q[2]]
-        for k, iv in enumerate(notes):                       # 8分のアルペジオ
-            ns = st + k * beat / 2
-            idx = (t >= ns) & (t < ns + 0.45)
-            tt = t[idx] - ns
-            f = hz(key + root + iv + 12)
-            y[idx] += 0.10 * np.exp(-tt * 7) * (np.sin(2 * np.pi * f * tt) + 0.4 * np.sin(4 * np.pi * f * tt))
-    for b in np.arange(0, dur, beat):                        # キック
-        idx = (t >= b) & (t < b + 0.15); tt = t[idx] - b
-        y[idx] += 0.16 * np.sin(2 * np.pi * (95 - 220 * tt) * tt) * np.exp(-tt * 28)
-    rng = np.random.default_rng(seed)
-    for b in np.arange(beat / 2, dur, beat):                 # 裏拍のハイハット
-        idx = (t >= b) & (t < b + 0.05); tt = t[idx] - b
-        y[idx] += 0.035 * rng.standard_normal(idx.sum()) * np.exp(-tt * 90)
-    y *= np.clip(t / 0.6, 0, 1) * np.clip((dur - t) / 1.5, 0, 1)
-    y = (y / max(1e-6, np.abs(y).max()) * 0.5 * 32767).astype(np.int16)
-    with wave.open(path, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(y.tobytes())
+from music import make_music   # シネマティック・アンビエントのBGM（music.py）
 
 def probe(p):
     return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p],
                                 capture_output=True, text=True, check=True).stdout)
+
+def encode_mail(src, dst, target_mb=2.9):
+    """メール添付用の小さい版（720x1280）。2パスで target_mb 以下に収める"""
+    dur = probe(src)
+    total_k = target_mb * 8 * 1024 * 0.93 / dur          # 余裕を少し残す
+    a_k = 64
+    v_k = max(150, int(total_k - a_k))
+    log = os.path.join(os.path.dirname(os.path.abspath(dst)), "x264pass")
+    base = ["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vf", "scale=720:1280:flags=lanczos",
+            "-c:v", "libx264", "-preset", "slow", "-b:v", f"{v_k}k", "-pix_fmt", "yuv420p", "-passlogfile", log]
+    subprocess.run(base + ["-pass", "1", "-an", "-f", "mp4", os.devnull], check=True)
+    subprocess.run(base + ["-pass", "2", "-c:a", "aac", "-b:a", f"{a_k}k", "-movflags", "+faststart", dst], check=True)
+    for ext in ("-0.log", "-0.log.mbtree"):
+        try: os.remove(log + ext)
+        except OSError: pass
+    print("mail", round(os.path.getsize(dst) / 1e6, 2), "MB", dst)
 
 class Short:
     def __init__(self, topic, voice_dir=None):
@@ -158,32 +155,68 @@ class Short:
         self.src = text_layer(topic.get("source_label", ""), FR, 30, MUTED)
         self.src_scenes = set(topic.get("source_scenes", [1, len(self.scenes) - 1]))
 
+    # ---- 1コマの組み立て ------------------------------------------------
+    # 背景は全体の時刻で途切れずに動き続ける。場面の中身（イラスト・見出し・字幕）は
+    # 次の場面へ TRANS 秒かけて溶けるように切り替わる（暗転しない）。
+    def content(self, i, lt):
+        """場面 i の中身（背景なし）を (イラスト, 文字) の2枚の 1080x1920 透明レイヤーで返す"""
+        s = self.scenes[i]
+        st = self.starts()
+        gt = st[i] + lt
+        lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        txt = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        tl = lt - (TEXT_DELAY if i > 0 else 0.0)          # 前の場面の文字が消えてから出す
+        illus.CUR_LT = lt if i == 0 else 99.0          # キャラが歩いて登場するのは最初の場面だけ
+        illus.ENTER_FROM = -1
+        il = parts.draw_recipe(s.get("art", {}), lt, gt)
+        # ゆっくり寄っていくカメラ（小数点以下の位置まで補間してガタつきを防ぐ）
+        z = 1.0 + 0.035 * ease_io(min(1.0, lt / max(1.0, s["dur"])))
+        cw, ch = il.width / z, il.height / z
+        x0, y0 = (il.width - cw) / 2, (il.height - ch) * 0.55
+        il = il.resize(il.size, Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch))
+        if i == 0:
+            il = with_alpha(il, ease(lt / 0.35))
+        illus._composite(lay, il, 0, 200)
+        for (im, y, dl) in s["layers"]:
+            u = (tl - dl) / 0.55
+            if u <= 0: continue
+            e = ease(u)
+            sc = 0.82 + 0.18 * back(u)                   # ぽんっと少し大きくなって戻る
+            im2 = im.resize((max(1, int(round(im.width * sc))), max(1, int(round(im.height * sc)))), Image.BICUBIC) if abs(sc - 1) > 0.002 else im
+            im2 = with_alpha(im2, min(1.0, e * 1.4))
+            yy = y + (1 - e) * 46 + (im.height - im2.height) / 2
+            illus._composite(txt, im2, (W - im2.width) / 2, yy)
+        c2 = with_alpha(s["cap_img"], ease(tl / 0.25))
+        illus._composite(txt, c2, 60, 1530)
+        if i in self.src_scenes and self.src.width > 1:
+            illus._composite(txt, with_alpha(self.src, ease(tl / 0.25)), (W - self.src.width) // 2, 1780)
+        return lay, txt
+
     def frame(self, i, lt, t0):
         s = self.scenes[i]
         gt = t0 + lt
-        fr = self.bg.frame(gt)
+        fr = self.bg.frame(gt).convert("RGBA")
+        il, tx = self.content(i, lt)
+        if i > 0 and lt < TRANS:                         # 前の場面から溶けるように切り替える
+            pil, ptx = self.content(i - 1, self.scenes[i - 1]["dur"] + lt)
+            il = mix_rgba(pil, il, ease_io(lt / TRANS))
+            f = ease_io(lt / TEXT_DELAY)                  # 前の文字は少し上へ流れながら消える
+            if f < 1:
+                out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                illus._composite(out, with_alpha(ptx, 1 - f), 0, -36 * f)
+                out.alpha_composite(tx)
+                tx = out
+        if i == len(self.scenes) - 1:                    # 最後はふわっと消える
+            k = ease((s["dur"] - lt) / 0.5)
+            il, tx = with_alpha(il, k), with_alpha(tx, k)
+        fr.alpha_composite(il)
+        fr.alpha_composite(tx)
+        fr.alpha_composite(self.header, (60, 90))
+        fr.alpha_composite(self.date, (W - 60 - self.date.width, 90))
+        fr = fr.convert("RGB")
         d = ImageDraw.Draw(fr, "RGBA")
-        illus.CUR_LT = lt
-        illus.ENTER_FROM = -1 if i % 2 == 0 else 1
-        il = parts.draw_recipe(s.get("art", {}), lt, gt)
-        il = with_alpha(il, ease(lt / 0.3) * ease((s["dur"] - lt) / 0.25))
-        fr.paste(il, (0, 200), il)
-        fr.paste(self.header, (60, 90), self.header)
-        fr.paste(self.date, (W - 60 - self.date.width, 90), self.date)
         d.rounded_rectangle((60, 170, W - 60, 180), 5, fill=(255, 255, 255, 40))
         d.rounded_rectangle((60, 170, 60 + (W - 120) * gt / self.total, 180), 5, fill=ACC + (255,))
-        out_fade = ease((s["dur"] - lt) / 0.25)
-        for (im, y, dl) in s["layers"]:
-            e = ease((lt - dl) / 0.45)
-            if e <= 0: continue
-            sc = 0.85 + 0.15 * e
-            im2 = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.BICUBIC) if sc < 0.999 else im
-            im2 = with_alpha(im2, e * out_fade)
-            fr.paste(im2, ((W - im2.width) // 2, int(y + (1 - e) * 40)), im2)
-        c2 = with_alpha(s["cap_img"], ease(lt / 0.3) * out_fade)
-        fr.paste(c2, (60, 1530), c2)
-        if i in self.src_scenes and self.src.width > 1:
-            fr.paste(self.src, ((W - self.src.width) // 2, 1780), self.src)
         return fr
 
     def starts(self):
@@ -251,6 +284,7 @@ if __name__ == "__main__":
     ap.add_argument("--voice-dir")
     ap.add_argument("--frames", action="store_true")
     ap.add_argument("--work", default=None)
+    ap.add_argument("--mail-out", default=None, help="メール添付用の小さい版（720p・約2.9MB以下）も作る")
     a = ap.parse_args()
     topic = json.load(open(a.topic, encoding="utf-8"))
     sh = Short(topic, a.voice_dir)
@@ -260,3 +294,5 @@ if __name__ == "__main__":
         print(sh.preview(work))
     else:
         sh.render(os.path.abspath(a.out), work)
+        if a.mail_out:
+            encode_mail(os.path.abspath(a.out), os.path.abspath(a.mail_out))

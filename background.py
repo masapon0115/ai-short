@@ -20,6 +20,31 @@ def _add_glow(base, layer, radius):
     g = layer.filter(ImageFilter.GaussianBlur(radius))
     return Image.fromarray(np.clip(np.asarray(base, np.int16) + np.asarray(g, np.int16), 0, 255).astype(np.uint8))
 
+class _D2:
+    """2倍の大きさの透明レイヤーに描く ImageDraw の代わり。縮小すると線がなめらかになり、
+    ゆっくり動く点や線が1ピクセル単位でガタガタ跳ねなくなる"""
+    def __init__(self, base_size):
+        self.im = Image.new("RGBA", (base_size[0] * 2, base_size[1] * 2), (0, 0, 0, 0))
+        self.d = ImageDraw.Draw(self.im, "RGBA")
+    @staticmethod
+    def _s(xy):
+        if isinstance(xy, (list, tuple)) and xy and isinstance(xy[0], (list, tuple)):
+            return [(p[0] * 2, p[1] * 2) for p in xy]
+        return [v * 2 for v in xy]
+    def _kw(self, kw):
+        if "width" in kw: kw["width"] = max(1, int(round(kw["width"] * 2)))
+        return kw
+    def ellipse(self, xy, **kw): self.d.ellipse(self._s(xy), **self._kw(kw))
+    def rectangle(self, xy, **kw): self.d.rectangle(self._s(xy), **self._kw(kw))
+    def rounded_rectangle(self, xy, r=0, **kw): self.d.rounded_rectangle(self._s(xy), r * 2, **self._kw(kw))
+    def line(self, xy, **kw): self.d.line(self._s(xy), **self._kw(kw))
+    def polygon(self, xy, **kw): self.d.polygon(self._s(xy), **self._kw(kw))
+    def arc(self, xy, start, end, **kw): self.d.arc(self._s(xy), start, end, **self._kw(kw))
+    def apply(self, fr):
+        ov = self.im.reduce(2)
+        base = fr.convert("RGBA"); base.alpha_composite(ov)
+        return base.convert("RGB")
+
 class Background:
     def __init__(self, total, image_path=None, seed=4, theme="night"):
         self.total = total
@@ -111,9 +136,10 @@ class Background:
             sd = ImageDraw.Draw(strip)
             for y in range(0, H * 2, 34):
                 if rnd.random() < 0.55:
-                    a = rnd.randint(25, 90)
+                    a = rnd.randint(18, 60)
                     sd.text((6, y), rnd.choice("01"), font=f, fill=(80, 230, 200, a))
-            self.cols.append((x, strip, rnd.uniform(30, 90), rnd.uniform(0, H)))
+            # 速さは「1コマあたり整数ピクセル」にする（30fpsで 1〜2px/コマ）。半端だとカクつく
+            self.cols.append((x, strip, 30 * rnd.choice([1, 1, 2]), rnd.randrange(0, H)))
 
     def _cyber_frame(self, gt):
         fr = self.sky.copy()
@@ -176,7 +202,7 @@ class Background:
 
     def _extra_frame(self, gt):
         fr = self.sky.copy()
-        d = ImageDraw.Draw(fr, "RGBA")
+        d = _D2(fr.size)
         th = self.theme
         if th == "sunset":
             for (x, y, w, sp) in self.items:
@@ -209,7 +235,7 @@ class Background:
                 f = ((k + off) / 12) ** 2.2
                 y = hz + f * (H - hz)
                 d.line((0, y, W, y), fill=(120, 220, 255, int(60 + 120 * f)), width=3)
-        return fr
+        return d.apply(fr)
 
     # ---- サイバーパンク系 -------------------------------------------------
     def _init_cp(self, theme, rnd, seed):
@@ -295,7 +321,7 @@ class Background:
 
     def _cp_frame(self, gt):
         fr = self.sky.copy()
-        d = ImageDraw.Draw(fr, "RGBA")
+        d = _D2(fr.size)
         A, B, th = self.A, self.B, self.theme
         if th == "neon_city":
             for (sx, sy, sh, c, ph) in self.signs:
@@ -341,7 +367,7 @@ class Background:
                 p = 0.5 + 0.5 * math.sin(gt * 2.4 + k); r = 5 + 4 * p
                 d.ellipse((x - r * 3, y - r * 3, x + r * 3, y + r * 3), fill=(B if k % 2 else A) + (int(34 * p),))
                 d.ellipse((x - r, y - r, x + r, y + r), fill=(235, 240, 255, 190))
-        return fr
+        return d.apply(fr)
 
     def _video_frame(self, gt):
         import subprocess
@@ -395,8 +421,9 @@ class Background:
             d.ellipse((x - r, y - r, x + r, y + r), fill=(190, 215, 255, 150))
         # 街並み
         for (lay, speed, wins) in self.layers:
-            off = int((gt * speed) % 400)
-            crop = lay.crop((off, 0, off + W, H))
+            offf = (gt * speed) % 400
+            off = int(offf)
+            crop = lay.resize((W, H), Image.BILINEAR, box=(offf, 0, offf + W, H))   # 小数点の位置までなめらかに
             fr.paste(crop, (0, 0), crop)
             for (wx, wy, c, ph) in wins:
                 x = wx - off

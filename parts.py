@@ -84,11 +84,16 @@ def dash_arrow(d, x0, y0, x1, y1, t, col=(255, 90, 110), alpha=255):
                (x1 + math.cos(ang + 2.5) * 40, y1 + math.sin(ang + 2.5) * 40),
                (x1 + math.cos(ang - 2.5) * 40, y1 + math.sin(ang - 2.5) * 40)], fill=col + (alpha,))
 
-def label(d, x, y, txt, size=60, col=(220, 230, 255)):
+def label(d, x, y, txt, size=60, col=(220, 230, 255), alpha=1.0):
     f = F(size)
     w = f.getlength(txt)
-    d.rounded_rectangle((x - w/2 - 22, y - size*0.75, x + w/2 + 22, y + size*0.75), 20, fill=(10, 14, 30, 200))
-    d.text((x - w/2, y - size*0.68), txt, font=f, fill=col)
+    d.rounded_rectangle((x - w/2 - 22, y - size*0.75, x + w/2 + 22, y + size*0.75), 20, fill=(10, 14, 30, int(200 * alpha)))
+    d.text((x - w/2, y - size*0.68), txt, font=f, fill=tuple(col[:3]) + (int(255 * alpha),))
+
+def _back(u, k=1.9):
+    """行き過ぎてから戻る（アニメの「ぽんっ」）"""
+    u = min(max(u, 0.0), 1.0) - 1
+    return 1 + (k + 1) * u ** 3 + k * u ** 2
 
 def phone(d, x, y, s, screen=(30, 36, 70)):
     d.rounded_rectangle((x - 150*s, y - 280*s, x + 150*s, y + 280*s), 46*s, fill=(235, 238, 250))
@@ -364,15 +369,17 @@ def draw_recipe(art, lt, gt):
         if mode == "sleep": zzz(o, rx + 200, cy - 250, gt, 1.2)
     lay = _layout(len(props))
     for k, (p_, (x, y, sc)) in enumerate(zip(props, lay)):
-        e = ease((lt - float(p_.get("delay", 0.2 + 0.5 * k))) / 0.5)
-        if e <= 0: continue
+        u = (lt - float(p_.get("delay", 0.2 + 0.5 * k))) / 0.6
+        if u <= 0: continue
+        e = ease(u)
         known = p_.get("type") in PROPS
         fn = PROPS[p_["type"]] if known else PROPS["big_text"]
         opts = {kk: vv for kk, vv in p_.items() if kk not in ("type", "label", "delay")} if known else {"text": "?"}
         flat = p_.get("type") in ("big_text", "chat")
-        fn(o if flat else d, x, y, sc * (0.6 + 0.4 * e), gt, lt, opts)
+        bob = math.sin(gt * 1.5 + k * 2.1) * 12 * e          # ふわふわ浮かぶ
+        fn(o if flat else d, x, y + bob - (1 - e) * 60, sc * (0.5 + 0.5 * _back(u)), gt, lt, opts)
         if p_.get("label"):
-            label(o, x, y + 290 * sc + 20, p_["label"], 52 if len(props) > 1 else 64)
+            label(o, x, y + 290 * sc + 20, p_["label"], 52 if len(props) > 1 else 64, alpha=ease((u - 0.3) / 0.7))
     if art.get("arrow") and props and mode:
         e = ease((lt - 0.4) / 0.6)
         x0 = cx - 330

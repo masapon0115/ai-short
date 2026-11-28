@@ -316,9 +316,10 @@ def _robot_body(d, cx, cy, s, t, mode="open", pose=None):
     _ears(d, cx, cy, s, t, C)
     if C.get("antenna"):
         d.line((cx, cy - 150*s, cx, cy - 210*s), fill=ROBO, width=int(14*s))
-        blink = (math.sin(t * 5) > 0) if mode != "sleep" else False
+        g = 0.0 if mode == "sleep" else (0.5 + 0.5 * math.sin(t * 3.2)) ** 2      # ふわっと点滅
         lamp = (255, 70, 90) if mode == "rogue" else ACC
-        d.ellipse((cx - 26*s, cy - 250*s, cx + 26*s, cy - 198*s), fill=lamp if blink else (150, 140, 190))
+        off = (150, 140, 190)
+        d.ellipse((cx - 26*s, cy - 250*s, cx + 26*s, cy - 198*s), fill=tuple(int(off[j] + (lamp[j] - off[j]) * g) for j in range(3)))
     rr = 150*s if C.get("round") else 70*s
     d.rounded_rectangle((cx - 170*s, cy - 160*s, cx + 170*s, cy + 110*s), rr, fill=ROBO)
     if SCREEN:
