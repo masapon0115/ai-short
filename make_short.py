@@ -5,6 +5,9 @@
   python3 make_short.py topic.json --out out.mp4 [--voice-dir DIR] [--frames]
     --voice-dir : voice00.mp3, voice01.mp3 ... があれば、声の長さに合わせて尺を調整して音声を合成
     --frames    : 動画を作らず、確認用の静止画（各場面の見せ場）だけ書き出す
+
+実写風：場面に "photo": "photos/p1.jpg" を書くと、イラストの代わりに写真カードを出す
+  （写真は photo.py で取得。同名 .json の credit が写真の右下に入る。パスは topic.json からの相対）
 """
 import argparse, json, math, os, subprocess, sys, wave
 import numpy as np
@@ -115,6 +118,53 @@ def encode_mail(src, dst, target_mb=2.9):
         except OSError: pass
     print("mail", round(os.path.getsize(dst) / 1e6, 2), "MB", dst)
 
+PHOTO_BOX = (40, 214, 1040, 900)      # 写真カードの位置（イラスト枠とほぼ同じ。下の見出しと重ならない）
+
+def load_photo(path):
+    """写真とクレジットを読み込み、カードより少し大きめ（ズーム用）に切り抜いておく"""
+    x0, y0, x1, y1 = PHOTO_BOX
+    bw, bh = x1 - x0, y1 - y0
+    im = Image.open(path).convert("RGB")
+    k = max(bw * 1.16 / im.width, bh * 1.16 / im.height)
+    im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    cl = ""
+    js = os.path.splitext(path)[0] + ".json"
+    if os.path.exists(js):
+        cl = json.load(open(js, encoding="utf-8")).get("credit", "")
+    return {"im": im, "credit": text_layer(cl, FR, 22, (235, 236, 240)) if cl else None}
+
+def photo_card(ph, lt, dur, k):
+    """写真をゆっくり寄りながら少し横に流す（ケン・バーンズ）。角丸・影・下にクレジット"""
+    x0, y0, x1, y1 = PHOTO_BOX
+    bw, bh = x1 - x0, y1 - y0
+    im = ph["im"]
+    u = min(1.0, max(0.0, lt / max(1.0, dur)))
+    z = 1.0 + 0.06 * u if k % 2 == 0 else 1.06 - 0.06 * u          # 寄る場面と引く場面を交互に
+    cw, ch = bw * 1.12 / z, bh * 1.12 / z
+    pan = (u - 0.5) * (1 if k % 2 == 0 else -1)
+    cx = im.width / 2 + pan * (im.width - cw) * 0.8
+    cy = im.height / 2
+    crop = im.resize((bw, bh), Image.BILINEAR, box=(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2))
+    card = crop.convert("RGBA")
+    g = Image.new("L", (1, bh))                                     # 下の方を少し暗くしてクレジットを読みやすく
+    for yy in range(bh): g.putpixel((0, yy), int(170 * max(0.0, (yy - bh * 0.78) / (bh * 0.22)) ** 1.5))
+    dark = Image.new("RGBA", (bw, bh), (0, 0, 0, 255)); dark.putalpha(g.resize((bw, bh)))
+    card.alpha_composite(dark)
+    if ph["credit"] is not None:
+        c = ph["credit"]
+        card.alpha_composite(c, (bw - c.width - 22, bh - c.height - 16))
+    mask = Image.new("L", (bw, bh), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, bw - 1, bh - 1), 34, fill=255)
+    card.putalpha(mask)
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((x0 + 6, y0 + 14, x1 + 6, y1 + 14), 34, fill=(0, 0, 0, 120))
+    from PIL import ImageFilter
+    lay.alpha_composite(sh.filter(ImageFilter.GaussianBlur(14)))
+    lay.alpha_composite(card, (x0, y0))
+    ImageDraw.Draw(lay).rounded_rectangle((x0, y0, x1 - 1, y1 - 1), 34, outline=(255, 255, 255, 70), width=3)
+    return lay
+
 class Short:
     def __init__(self, topic, voice_dir=None):
         self.T = topic
@@ -136,6 +186,8 @@ class Short:
             sc["layers"] = [(text_layer(t, FB if fw == "B" else FM, int(sz * 0.8), COLORS.get(c, WHITE)),
                              int(930 + (y - y0) * 0.74), float(dl)) for (t, fw, sz, c, y, dl) in els]
             sc["cap_img"] = caption_layer(sc["cap"])
+            if sc.get("photo"):
+                sc["photo_img"] = load_photo(os.path.join(topic.get("_dir", "."), sc["photo"]))
             sc["dur"] = dur
             self.scenes.append(sc)
         self.total = sum(s["dur"] for s in self.scenes)
@@ -168,10 +220,15 @@ class Short:
         tl = lt - (TEXT_DELAY if i > 0 else 0.0)          # 前の場面の文字が消えてから出す
         illus.CUR_LT = lt if i == 0 else 99.0          # キャラが歩いて登場するのは最初の場面だけ
         illus.ENTER_FROM = -1
-        il = parts.draw_recipe(s.get("art", {}), lt, gt, s["dur"])   # 寄ったり引いたりのカメラ込み
-        if i == 0:
-            il = with_alpha(il, ease(lt / 0.35))
-        illus._composite(lay, il, 0, 200)
+        if s.get("photo_img"):                                # 実写風：写真カード（art の小物は使わない）
+            lay = photo_card(s["photo_img"], lt, s["dur"], i)
+            if i == 0:
+                lay = with_alpha(lay, ease(lt / 0.35))
+        else:
+            il = parts.draw_recipe(s.get("art", {}), lt, gt, s["dur"])   # 寄ったり引いたりのカメラ込み
+            if i == 0:
+                il = with_alpha(il, ease(lt / 0.35))
+            illus._composite(lay, il, 0, 200)
         for (im, y, dl) in s["layers"]:
             u = (tl - dl) / 0.55
             if u <= 0: continue
@@ -283,6 +340,7 @@ if __name__ == "__main__":
     ap.add_argument("--mail-out", default=None, help="メール添付用の小さい版（720p・約2.9MB以下）も作る")
     a = ap.parse_args()
     topic = json.load(open(a.topic, encoding="utf-8"))
+    topic["_dir"] = os.path.dirname(os.path.abspath(a.topic))
     sh = Short(topic, a.voice_dir)
     work = a.work or os.path.join(os.path.dirname(os.path.abspath(a.out)), "work")
     if a.frames:
