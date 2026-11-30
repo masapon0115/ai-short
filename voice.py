@@ -165,10 +165,36 @@ def one_take(texts, key, voice, outdir):
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", whole, "-ss", f"{s0:.3f}", "-to", f"{e0:.3f}",
                         "-c:a", "libmp3lame", "-b:a", "128k", out], check=True)
         trim(out)
+        cap_pauses(out)
         print(f"voice {i + 1}/{len(texts)} ok（通し読みから切り出し）", flush=True)
     if notes:
         print("残った不自然さ：" + "、".join(notes), flush=True)
     return True
+
+def cap_pauses(path, keep=0.45, longer=0.6):
+    """行の中の長すぎる間（longer 秒超）を keep 秒に縮める。句点のあとの間が2秒近く空くことがあるため"""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", path, "-af", f"silencedetect=noise=-40dB:d={longer}", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    ss = [float(x) for x in re.findall(r"silence_start: ([0-9.]+)", r.stderr)]
+    ee = [float(x) for x in re.findall(r"silence_end: ([0-9.]+)", r.stderr)]
+    gaps = [(a, b) for a, b in zip(ss, ee) if b - a > longer]
+    if not gaps: return
+    keeps, t = [], 0.0
+    for a, b in gaps:
+        mid = (a + b) / 2
+        keeps.append((t, mid - keep / 2)); t = mid + keep / 2
+    keeps.append((t, None))
+    parts = []
+    for k, (x, y) in enumerate(keeps):
+        parts.append(f"[0:a]atrim=start={x:.3f}" + (f":end={y:.3f}" if y else "") + f",asetpts=PTS-STARTPTS[p{k}]")
+    fl = ";".join(parts) + ";" + "".join(f"[p{k}]" for k in range(len(keeps))) + f"concat=n={len(keeps)}:v=0:a=1[o]"
+    tmp = path + ".cap.mp3"
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-filter_complex", fl, "-map", "[o]",
+                        "-c:a", "libmp3lame", "-b:a", "128k", tmp])
+    if r.returncode == 0 and os.path.getsize(tmp) > 2000:
+        os.replace(tmp, path)
+    elif os.path.exists(tmp):
+        os.remove(tmp)
 
 def trim(path):
     """頭とお尻の無音を削る（少しだけ余白を残す）。失敗したらそのまま"""
