@@ -70,6 +70,8 @@ def text_layer(txt, path, size, color):
     return im
 
 def wrap(txt, f, maxw):
+    if "\n" in txt:                                   # 字幕の中の \n は、そこで必ず改行する
+        return [ln for part in txt.split("\n") for ln in wrap(part, f, maxw)]
     lines, cur = [], ""
     for ch in txt:
         if f.getlength(cur + ch) > maxw and ch not in "、。？！」）":

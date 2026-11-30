@@ -17,15 +17,18 @@ OK_LICENSE = re.compile(r"^(public domain|pd|cc0|cc[- ]by(-sa)?( \d\.\d)?)", re.
 BAD = re.compile(r"\b(nc|nd)\b|non-?commercial|no ?deriv", re.I)
 
 
-def _get(url, tries=4):
+def _get(url, tries=5):
+    """Wikimedia は短時間に続けて呼ぶと 429 を返す。Retry-After（無ければ 15/30/45/60 秒）待って再試行する"""
     for k in range(tries):
         req = urllib.request.Request(url, headers={"User-Agent": UA})
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
+                time.sleep(2)                                   # 連続アクセスを避ける
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code == 429 and k < tries - 1:
-                time.sleep(8 * (k + 1)); continue
+                ra = e.headers.get("Retry-After", "")
+                time.sleep(min(90, int(ra)) if ra.isdigit() else 15 * (k + 1)); continue
             raise
 
 
