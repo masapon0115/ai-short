@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AIニュース ショート：話題JSON（topic.json）から縦型ショート動画を作る
+"""AI最前線 ショート：話題JSON（topic.json）から縦型ショート動画を作る
 
 使い方:
   python3 make_short.py topic.json --out out.mp4 [--voice-dir DIR] [--frames]
@@ -233,7 +233,7 @@ class Short:
         illus.set_character(self.char)
         self.bg = Background(self.total, topic.get("bg_image"), seed=self.seed, theme=self.theme)
         print("theme:", self.theme, "character:", illus.CUR_SPEC.get("name"), flush=True)
-        self.badge = badge_layer(topic.get("header") or "AIニュース", topic.get("date_label", ""))
+        self.badge = badge_layer(topic.get("header") or "AI最前線", topic.get("date_label", ""))
         self.src = text_layer(topic.get("source_label", ""), FR, 26, MUTED, maxw=SAFE_R - SAFE_L)
         self.src_scenes = set(topic.get("source_scenes", [1, len(self.scenes) - 1]))
 
