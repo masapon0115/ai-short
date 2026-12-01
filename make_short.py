@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AI朝刊ショート：話題JSON（topic.json）から縦型ショート動画を作る
+"""AIニュース ショート：話題JSON（topic.json）から縦型ショート動画を作る
 
 使い方:
   python3 make_short.py topic.json --out out.mp4 [--voice-dir DIR] [--frames]
@@ -24,6 +24,11 @@ COLORS = {"white": (245, 246, 250), "acc": (255, 200, 60), "acc2": (120, 210, 25
           "red": (255, 90, 110), "green": (120, 230, 160)}
 WHITE, ACC, MUTED = COLORS["white"], COLORS["acc"], COLORS["muted"]
 VOICE_LEAD = 0.3
+# スマホの YouTube ショートで画面に重なる所を避ける（安全な範囲）：
+#   下の約2割（y>1530）はタイトル・チャンネル名、右端（x>890 の y 1000〜1700）はいいね・コメント等のボタン
+SAFE_L, SAFE_R = 60, 880                 # 見出し・字幕はこの横幅に収める
+SAFE_CX = (SAFE_L + SAFE_R) // 2         # 見出し・字幕の中心（右のボタンを避けて少し左寄せ）
+CAP_Y = 1215                             # 字幕の上端（下の約2割より上で終わる位置）
 
 def font(path, size): return ImageFont.truetype(path, size, index=0)
 
@@ -59,14 +64,26 @@ def with_alpha(im, a):
     r, g, b, al = im.split()
     return Image.merge("RGBA", (r, g, b, al.point(lambda v: int(v * a))))
 
-def text_layer(txt, path, size, color):
+def text_layer(txt, path, size, color, maxw=W - 60):
     f = font(path, size)
     l, t, r, b = f.getbbox(txt)
     im = Image.new("RGBA", (r - l + 20, b - t + 20), (0, 0, 0, 0))
     ImageDraw.Draw(im).text((10 - l, 10 - t), txt, font=f, fill=color + (255,))
-    if im.width > W - 60:                       # はみ出す見出しは自動で縮める
-        k = (W - 60) / im.width
+    if im.width > maxw:                         # はみ出す見出しは自動で縮める
+        k = maxw / im.width
         im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
+    return im
+
+def badge_layer(name, date):
+    """「AIニュース　2026.12.01」の小さな札"""
+    f1, f2 = font(FB, 30), font(FM, 28)
+    w = int(f1.getlength(name) + (f2.getlength(date) + 18 if date else 0)) + 36
+    im = Image.new("RGBA", (w, 50), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, w - 1, 49), 25, fill=(10, 10, 24, 190))
+    d.text((18, 6), name, font=f1, fill=ACC + (255,))
+    if date:
+        d.text((18 + f1.getlength(name) + 18, 9), date, font=f2, fill=(220, 222, 235, 255))
     return im
 
 def wrap(txt, f, maxw):
@@ -88,14 +105,14 @@ def wrap(txt, f, maxw):
     return lines
 
 def caption_layer(txt):
-    f = font(FM, 46)
-    lines = wrap(txt, f, W - 200)
-    lh = 66
-    box = Image.new("RGBA", (W - 120, lh * len(lines) + 56), (0, 0, 0, 0))
+    f = font(FM, 44)
+    lines = wrap(txt, f, SAFE_R - SAFE_L - 60)
+    lh = 62
+    box = Image.new("RGBA", (SAFE_R - SAFE_L, lh * len(lines) + 48), (0, 0, 0, 0))
     d = ImageDraw.Draw(box)
     d.rounded_rectangle((0, 0, box.width - 1, box.height - 1), 28, fill=(8, 8, 20, 205))
     for i, ln in enumerate(lines):
-        d.text(((box.width - f.getlength(ln)) / 2, 26 + i * lh), ln, font=f, fill=WHITE + (255,))
+        d.text(((box.width - f.getlength(ln)) / 2, 22 + i * lh), ln, font=f, fill=WHITE + (255,))
     return box
 
 from music import make_music   # シネマティック・アンビエントのBGM（music.py）
@@ -120,7 +137,7 @@ def encode_mail(src, dst, target_mb=2.9):
         except OSError: pass
     print("mail", round(os.path.getsize(dst) / 1e6, 2), "MB", dst)
 
-PHOTO_BOX = (40, 214, 1040, 900)      # 写真カードの位置（イラスト枠とほぼ同じ。下の見出しと重ならない）
+PHOTO_BOX = (40, 232, 1040, 900)      # 写真カードの位置（イラスト枠とほぼ同じ。下の見出しと重ならない）
 
 def load_photo(path):
     """写真とクレジットを読み込み、カードより少し大きめ（ズーム用）に切り抜いておく"""
@@ -185,8 +202,8 @@ class Short:
                 dur = round(vd + VOICE_LEAD + 0.2, 2)      # 行と行の間を空けすぎない（たどたどしさの原因）
             # 見出しの位置を、イラストの下の文字エリアに詰める
             y0 = els[0][4]
-            sc["layers"] = [(text_layer(t, FB if fw == "B" else FM, int(sz * 0.8), COLORS.get(c, WHITE)),
-                             int(930 + (y - y0) * 0.74), float(dl)) for (t, fw, sz, c, y, dl) in els]
+            sc["layers"] = [(text_layer(t, FB if fw == "B" else FM, int(sz * 0.8), COLORS.get(c, WHITE), maxw=SAFE_R - SAFE_L),
+                             int(915 + (y - y0) * 0.62), float(dl)) for (t, fw, sz, c, y, dl) in els]
             sc["cap_img"] = caption_layer(sc["cap"])
             if sc.get("photo"):
                 sc["photo_img"] = load_photo(os.path.join(topic.get("_dir", "."), sc["photo"]))
@@ -204,9 +221,8 @@ class Short:
         illus.set_character(self.char)
         self.bg = Background(self.total, topic.get("bg_image"), seed=self.seed, theme=self.theme)
         print("theme:", self.theme, "character:", illus.CUR_SPEC.get("name"), flush=True)
-        self.header = text_layer(topic.get("header", "AI朝刊 ショート"), FM, 40, MUTED)
-        self.date = text_layer(topic.get("date_label", ""), FM, 40, MUTED)
-        self.src = text_layer(topic.get("source_label", ""), FR, 30, MUTED)
+        self.badge = badge_layer(topic.get("header") or "AIニュース", topic.get("date_label", ""))
+        self.src = text_layer(topic.get("source_label", ""), FR, 26, MUTED, maxw=SAFE_R - SAFE_L)
         self.src_scenes = set(topic.get("source_scenes", [1, len(self.scenes) - 1]))
 
     # ---- 1コマの組み立て ------------------------------------------------
@@ -230,7 +246,8 @@ class Short:
             il = parts.draw_recipe(s.get("art", {}), lt, gt, s["dur"])   # 寄ったり引いたりのカメラ込み
             if i == 0:
                 il = with_alpha(il, ease(lt / 0.35))
-            illus._composite(lay, il, 0, 200)
+            il = il.resize((int(il.width * 0.9), int(il.height * 0.9)), Image.BICUBIC)   # 左右が切れないよう少し小さく
+            illus._composite(lay, il, (W - il.width) / 2, 250)
         for (im, y, dl) in s["layers"]:
             u = (tl - dl) / 0.55
             if u <= 0: continue
@@ -239,11 +256,11 @@ class Short:
             im2 = im.resize((max(1, int(round(im.width * sc))), max(1, int(round(im.height * sc)))), Image.BICUBIC) if abs(sc - 1) > 0.002 else im
             im2 = with_alpha(im2, min(1.0, e * 1.4))
             yy = y + (1 - e) * 46 + (im.height - im2.height) / 2
-            illus._composite(txt, im2, (W - im2.width) / 2, yy)
+            illus._composite(txt, im2, SAFE_CX - im2.width / 2, yy)
         c2 = with_alpha(s["cap_img"], ease(tl / 0.25))
-        illus._composite(txt, c2, 60, 1530)
-        if i in self.src_scenes and self.src.width > 1:
-            illus._composite(txt, with_alpha(self.src, ease(tl / 0.25)), (W - self.src.width) // 2, 1780)
+        illus._composite(txt, c2, SAFE_L, CAP_Y)
+        if i in self.src_scenes and self.src.width > 1:   # 出典は字幕のすぐ下に小さく（下のタイトル欄より上）
+            illus._composite(txt, with_alpha(self.src, ease(tl / 0.25)), SAFE_CX - self.src.width / 2, CAP_Y + s["cap_img"].height + 2)
         return lay, txt
 
     def frame(self, i, lt, t0):
@@ -265,13 +282,9 @@ class Short:
             il, tx = with_alpha(il, k), with_alpha(tx, k)
         fr.alpha_composite(il)
         fr.alpha_composite(tx)
-        fr.alpha_composite(self.header, (60, 90))
-        fr.alpha_composite(self.date, (W - 60 - self.date.width, 90))
-        fr = fr.convert("RGB")
-        d = ImageDraw.Draw(fr, "RGBA")
-        d.rounded_rectangle((60, 170, W - 60, 180), 5, fill=(255, 255, 255, 40))
-        d.rounded_rectangle((60, 170, 60 + (W - 120) * gt / self.total, 180), 5, fill=ACC + (255,))
-        return fr
+        # 番組名と日付は、写真・イラストの左上に小さな札で（画面の一番上は時計や戻るボタンで隠れるため）
+        fr.alpha_composite(self.badge, (SAFE_L + 10, 246))
+        return fr.convert("RGB")
 
     def starts(self):
         return np.cumsum([0] + [s["dur"] for s in self.scenes])
