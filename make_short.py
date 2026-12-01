@@ -29,6 +29,7 @@ VOICE_LEAD = 0.3
 SAFE_L, SAFE_R = 60, 880                 # 見出し・字幕はこの横幅に収める
 SAFE_CX = (SAFE_L + SAFE_R) // 2         # 見出し・字幕の中心（右のボタンを避けて少し左寄せ）
 CAP_Y = 1215                             # 字幕の上端（下の約2割より上で終わる位置）
+HEAD_Y = 912                             # 見出しの1行目の上端（写真・イラストのすぐ下）
 
 def font(path, size): return ImageFont.truetype(path, size, index=0)
 
@@ -105,8 +106,8 @@ def wrap(txt, f, maxw):
     return lines
 
 def caption_layer(txt):
-    f = font(FM, 44)
-    lines = wrap(txt, f, SAFE_R - SAFE_L - 60)
+    f = font(FM, 42)
+    lines = wrap(txt, f, SAFE_R - SAFE_L - 40)
     lh = 62
     box = Image.new("RGBA", (SAFE_R - SAFE_L, lh * len(lines) + 48), (0, 0, 0, 0))
     d = ImageDraw.Draw(box)
@@ -202,8 +203,19 @@ class Short:
                 dur = round(vd + VOICE_LEAD + 0.2, 2)      # 行と行の間を空けすぎない（たどたどしさの原因）
             # 見出しの位置を、イラストの下の文字エリアに詰める
             y0 = els[0][4]
-            sc["layers"] = [(text_layer(t, FB if fw == "B" else FM, int(sz * 0.8), COLORS.get(c, WHITE), maxw=SAFE_R - SAFE_L),
-                             int(915 + (y - y0) * 0.62), float(dl)) for (t, fw, sz, c, y, dl) in els]
+            ims = [text_layer(t, FB if fw == "B" else FM, int(sz * 0.8), COLORS.get(c, WHITE), maxw=SAFE_R - SAFE_L)
+                   for (t, fw, sz, c, y, dl) in els]
+            # 見出しは上から順に積む（行が重ならないように）。字幕の上に入りきらなければ全体を縮める
+            room = CAP_Y - 12 - HEAD_Y
+            need = sum(im.height - 10 for im in ims)
+            if need > room:
+                k = room / need
+                ims = [im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS) for im in ims]
+            layers, yy = [], HEAD_Y
+            for im, e in zip(ims, els):
+                layers.append((im, int(yy), float(e[5])))
+                yy += im.height - 10
+            sc["layers"] = layers
             sc["cap_img"] = caption_layer(sc["cap"])
             if sc.get("photo"):
                 sc["photo_img"] = load_photo(os.path.join(topic.get("_dir", "."), sc["photo"]))
@@ -283,7 +295,7 @@ class Short:
         fr.alpha_composite(il)
         fr.alpha_composite(tx)
         # 番組名と日付は、写真・イラストの左上に小さな札で（画面の一番上は時計や戻るボタンで隠れるため）
-        fr.alpha_composite(self.badge, (SAFE_L + 10, 246))
+        fr.alpha_composite(self.badge, (W - 50 - self.badge.width, 246))   # 左上は案内役が出るので右上に
         return fr.convert("RGB")
 
     def starts(self):
