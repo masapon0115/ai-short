@@ -140,8 +140,8 @@ def encode_mail(src, dst, target_mb=2.9):
 
 PHOTO_BOX = (40, 232, 1040, 900)      # 写真カードの位置（イラスト枠とほぼ同じ。下の見出しと重ならない）
 
-def load_photo(path):
-    """写真とクレジットを読み込み、カードより少し大きめ（ズーム用）に切り抜いておく"""
+def load_photo(path, fx=0.5, fy=0.5):
+    """写真とクレジットを読み込み、カードより少し大きめ（ズーム用）に切り抜いておく。fx/fy は見せたい所（0〜1）"""
     x0, y0, x1, y1 = PHOTO_BOX
     bw, bh = x1 - x0, y1 - y0
     im = Image.open(path).convert("RGB")
@@ -151,9 +151,9 @@ def load_photo(path):
     js = os.path.splitext(path)[0] + ".json"
     if os.path.exists(js):
         cl = json.load(open(js, encoding="utf-8")).get("credit", "")
-    return {"im": im, "credit": text_layer(cl, FR, 22, (235, 236, 240)) if cl else None}
+    return {"im": im, "credit": text_layer(cl, FR, 22, (235, 236, 240)) if cl else None, "fx": fx, "fy": fy}
 
-def photo_card(ph, lt, dur, k):
+def photo_card(ph, lt, dur, k, raw=False):
     """写真をゆっくり寄りながら少し横に流す（ケン・バーンズ）。角丸・影・下にクレジット"""
     x0, y0, x1, y1 = PHOTO_BOX
     bw, bh = x1 - x0, y1 - y0
@@ -162,8 +162,9 @@ def photo_card(ph, lt, dur, k):
     z = 1.0 + 0.06 * u if k % 2 == 0 else 1.06 - 0.06 * u          # 寄る場面と引く場面を交互に
     cw, ch = bw * 1.12 / z, bh * 1.12 / z
     pan = (u - 0.5) * (1 if k % 2 == 0 else -1)
-    cx = im.width / 2 + pan * (im.width - cw) * 0.8
-    cy = im.height / 2
+    fx, fy = ph.get("fx", 0.5), ph.get("fy", 0.5)
+    cx = min(im.width - cw / 2, max(cw / 2, im.width * fx + pan * (im.width - cw) * 0.5))
+    cy = min(im.height - ch / 2, max(ch / 2, im.height * fy))
     crop = im.resize((bw, bh), Image.BILINEAR, box=(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2))
     card = crop.convert("RGBA")
     g = Image.new("L", (1, bh))                                     # 下の方を少し暗くしてクレジットを読みやすく
@@ -176,6 +177,9 @@ def photo_card(ph, lt, dur, k):
     mask = Image.new("L", (bw, bh), 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, bw - 1, bh - 1), 34, fill=255)
     card.putalpha(mask)
+    if raw:
+        ImageDraw.Draw(card).rounded_rectangle((0, 0, bw - 1, bh - 1), 34, outline=(255, 255, 255, 90), width=3)
+        return card
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(sh).rounded_rectangle((x0 + 6, y0 + 14, x1 + 6, y1 + 14), 34, fill=(0, 0, 0, 120))
@@ -183,6 +187,181 @@ def photo_card(ph, lt, dur, k):
     lay.alpha_composite(sh.filter(ImageFilter.GaussianBlur(14)))
     lay.alpha_composite(card, (x0, y0))
     ImageDraw.Draw(lay).rounded_rectangle((x0, y0, x1 - 1, y1 - 1), 34, outline=(255, 255, 255, 70), width=3)
+    return lay
+
+_SHADOW = None
+def _card_shadow():
+    global _SHADOW
+    if _SHADOW is None:
+        from PIL import ImageFilter
+        x0, y0, x1, y1 = PHOTO_BOX
+        bw, bh = x1 - x0, y1 - y0
+        sh = Image.new("RGBA", (bw + 80, bh + 80), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).rounded_rectangle((40, 50, bw + 40, bh + 50), 34, fill=(0, 0, 0, 150))
+        _SHADOW = sh.filter(ImageFilter.GaussianBlur(16))
+    return _SHADOW
+
+def _rgb_split(card, d):
+    """切り替えの一瞬だけ色がずれるグリッチ"""
+    r, g, b, a = card.split()
+    r = r.transform(r.size, Image.AFFINE, (1, 0, -d, 0, 1, 0))
+    b = b.transform(b.size, Image.AFFINE, (1, 0, d, 0, 1, 0))
+    return Image.merge("RGBA", (r, g, b, a))
+
+def _place(lay, card, cx, cy, ang=0.0, sc=1.0, alpha=1.0, dark=0.0, shadow=True):
+    if dark > 0:
+        blk = Image.new("RGBA", card.size, (0, 0, 0, int(255 * dark)))
+        blk.putalpha(Image.eval(card.getchannel("A"), lambda v: int(v * dark)))
+        card = card.copy(); card.alpha_composite(blk)
+    if shadow:
+        shd = _card_shadow().copy()
+        base = Image.new("RGBA", shd.size, (0, 0, 0, 0)); base.alpha_composite(shd); base.alpha_composite(card, (40, 40))
+        card = base
+    if abs(sc - 1) > 0.002:
+        card = card.resize((max(1, int(card.width * sc)), max(1, int(card.height * sc))), Image.BICUBIC)
+    if abs(ang) > 0.05:
+        card = card.rotate(ang, resample=Image.BICUBIC, expand=True)
+    if alpha < 0.999:
+        card = with_alpha(card, alpha)
+    illus._composite(lay, card, cx - card.width / 2, cy - card.height / 2)
+
+def multi_photo_layer(phs, lt, dur, k):
+    """1場面に写真を何枚も：前の写真の上に次の写真が斜めにすべり込んで重なり、フラッシュとグリッチで切り替わる"""
+    x0, y0, x1, y1 = PHOTO_BOX
+    cx0, cy0 = (x0 + x1) / 2, (y0 + y1) / 2
+    n = len(phs)
+    seg = dur / n
+    j = min(n - 1, int(lt / seg))
+    tj = lt - j * seg
+    TT = 0.5
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    if j > 0 and tj < TT + 0.45:                       # 下に残る前の写真（少し傾いて暗くなり、消える）
+        pd = -1 if (j + k) % 2 else 1
+        e = ease(tj / TT)
+        prev = photo_card(phs[j - 1], seg, seg, k + j - 1, raw=True)
+        fade = 1 - ease((tj - TT * 0.6) / 0.45)
+        _place(lay, prev, cx0 - pd * 40 * e, cy0 + 10 * e, ang=pd * 5 * e, sc=1 - 0.07 * e, alpha=fade, dark=0.45 * e)
+    d = 1 if (j + k) % 2 else -1
+    e = 1.0 if j == 0 else ease(tj / TT)
+    card = photo_card(phs[j], tj, seg, k + j, raw=True)
+    if j > 0 and tj < 0.2:                               # フラッシュ＋色ずれ
+        f = 1 - tj / 0.2
+        card = _rgb_split(card, int(16 * f))
+        wh = Image.new("RGBA", card.size, (255, 255, 255, 0))
+        wh.putalpha(Image.eval(card.getchannel("A"), lambda v: int(v * 0.5 * f)))
+        card.alpha_composite(wh)
+    _place(lay, card, cx0 + d * (1 - e) * 760, cy0 - (1 - e) * 30, ang=d * (1 - e) * -12, sc=1.05 - 0.05 * e)
+    return lay
+
+def _label_img(txt, size):
+    f = font(FB, size)
+    l, t, r, b = f.getbbox(txt)
+    im = Image.new("RGBA", (r - l + 24, b - t + 24), (0, 0, 0, 0))
+    ImageDraw.Draw(im).text((12 - l, 12 - t), txt, font=f, fill=ACC + (255,), stroke_width=max(3, size // 9), stroke_fill=(8, 8, 20, 255))
+    return im
+
+def _tile(ph, w, h, u, k, label=None):
+    """写真を w×h の角丸カードに（ゆっくりズーム付き）。小さいほど角丸・クレジット・ラベルも小さく"""
+    w, h = max(2, int(w)), max(2, int(h))
+    im = ph["im"]
+    z = 1.0 + 0.07 * u if k % 2 == 0 else 1.07 - 0.07 * u
+    a = w / h
+    ch = im.height / 1.03 / z
+    cw = ch * a
+    if cw > im.width / 1.03 / z:
+        cw = im.width / 1.03 / z; ch = cw / a
+    fx, fy = ph.get("fx", 0.5), ph.get("fy", 0.5)
+    pan = (u - 0.5) * (1 if k % 2 == 0 else -1) * 0.3
+    cx = min(im.width - cw / 2, max(cw / 2, im.width * fx + pan * (im.width - cw)))
+    cy = min(im.height - ch / 2, max(ch / 2, im.height * fy))
+    card = im.resize((w, h), Image.BILINEAR, box=(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2)).convert("RGBA")
+    sc = min(1.0, w / 1000)
+    g = Image.new("L", (1, h))
+    for yy in range(h): g.putpixel((0, yy), int(190 * max(0.0, (yy - h * 0.62) / (h * 0.38)) ** 1.4))
+    dark = Image.new("RGBA", (w, h), (0, 0, 0, 255)); dark.putalpha(g.resize((w, h)))
+    card.alpha_composite(dark)
+    if ph["credit"] is not None:
+        c = ph["credit"]
+        k2 = max(0.55, sc)
+        c = c.resize((max(1, int(c.width * k2)), max(1, int(c.height * k2))), Image.LANCZOS) if k2 < 1 else c
+        if c.width > w - 20:
+            c = c.resize((w - 20, max(1, int(c.height * (w - 20) / c.width))), Image.LANCZOS)
+        card.alpha_composite(c, (w - c.width - 10, h - c.height - 8))
+    if label:
+        lb = ph.setdefault("_lbl", {})
+        size = int(40 + 26 * sc)
+        if size not in lb: lb[size] = _label_img(label, size)
+        L = lb[size]
+        if L.width > w - 16:
+            L = L.resize((w - 16, max(1, int(L.height * (w - 16) / L.width))), Image.LANCZOS)
+        card.alpha_composite(L, (8, h - L.height - int(22 + 14 * sc)))
+    r = int(16 + 18 * sc)
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), r, fill=255)
+    card.putalpha(mask)
+    ImageDraw.Draw(card).rounded_rectangle((0, 0, w - 1, h - 1), r, outline=(255, 255, 255, 110), width=3)
+    return card
+
+def _slots(n):
+    x0, y0, x1, y1 = PHOTO_BOX
+    g = 14
+    bw, bh = x1 - x0, y1 - y0
+    if n == 1: return [(x0, y0, bw, bh)]
+    if n == 2:
+        w = (bw - g) / 2
+        return [(x0, y0, w, bh), (x0 + w + g, y0, w, bh)]
+    if n == 3:
+        w = (bw - g) / 2; h = (bh - g) / 2
+        return [(x0, y0, w, bh), (x0 + w + g, y0, w, h), (x0 + w + g, y0 + h + g, w, h)]
+    w = (bw - g) / 2; h = (bh - g) / 2
+    return [(x0, y0, w, h), (x0 + w + g, y0, w, h), (x0, y0 + h + g, w, h), (x0 + w + g, y0 + h + g, w, h)][:n]
+
+def collage_layer(phs, labels, lt, dur, k):
+    """写真が1枚ずつ大きくフェードで現れ、少し見せてから縮んで自分の枠に収まる。前の写真は残り、最後はコラージュになる"""
+    x0, y0, x1, y1 = PHOTO_BOX
+    hero = (x0 - 10, y0 - 10, x1 - x0 + 20, y1 - y0 + 20)
+    n = len(phs)
+    slots = _slots(n)
+    seg = dur / n
+    FADE, MOVE = 0.4, 0.55
+    hold = max(0.7, seg * 0.5)
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    cur = None
+    settled = []
+    for i in range(n):
+        st = i * seg
+        if lt < st: break
+        loc = lt - st
+        p = ease_io((loc - hold) / MOVE) if n > 1 else 0.0
+        if p >= 1: settled.append(i)
+        else: cur = (i, loc, p)
+    hero_on = 0.0
+    if cur is not None:
+        hero_on = 1 - cur[2]
+    for i in settled:
+        x, y, w, h = slots[i]
+        t = _tile(phs[i], w, h, min(1.0, (lt - i * seg) / max(1.0, dur)), k + i, labels[i])
+        if hero_on > 0:
+            blk = Image.new("RGBA", t.size, (0, 0, 0, 0)); blk.putalpha(Image.eval(t.getchannel("A"), lambda v: int(v * 0.5 * hero_on)))
+            t.alpha_composite(blk)
+        illus._composite(lay, t, x, y)
+    if cur is not None:
+        i, loc, p = cur
+        a = ease(loc / FADE)
+        hx, hy, hw, hh = hero
+        sx, sy, sw, sh = slots[i]
+        zin = 1.06 - 0.06 * a
+        cw, chh = hw * zin, hh * zin
+        cx, cy = hx + hw / 2, hy + hh / 2
+        rw, rh = cw + (sw - cw) * p, chh + (sh - chh) * p
+        rx, ry = cx - cw / 2 + ((sx) - (cx - cw / 2)) * p, cy - chh / 2 + (sy - (cy - chh / 2)) * p
+        t = _tile(phs[i], rw, rh, min(1.0, loc / max(1.0, dur)), k + i, labels[i] if p > 0.5 else None)
+        from PIL import ImageFilter
+        sh_ = Image.new("RGBA", (t.width + 60, t.height + 60), (0, 0, 0, 0))
+        ImageDraw.Draw(sh_).rounded_rectangle((30, 40, t.width + 30, t.height + 40), 30, fill=(0, 0, 0, int(160 * (1 - p * 0.6))))
+        sh_ = sh_.filter(ImageFilter.GaussianBlur(14))
+        sh_.alpha_composite(t, (30, 30))
+        illus._composite(lay, with_alpha(sh_, a), rx - 30, ry - 30)
     return lay
 
 class Short:
@@ -219,6 +398,13 @@ class Short:
             sc["cap_img"] = caption_layer(sc["cap"])
             if sc.get("photo"):
                 sc["photo_img"] = load_photo(os.path.join(topic.get("_dir", "."), sc["photo"]))
+            if sc.get("photos"):                       # 1場面に写真を何枚も（文字列か {"src", "fx", "fy"}）
+                sc["photo_imgs"] = []
+                sc["photo_labels"] = []
+                for e in sc["photos"]:
+                    e = {"src": e} if isinstance(e, str) else e
+                    sc["photo_labels"].append(e.get("label"))
+                    sc["photo_imgs"].append(load_photo(os.path.join(topic.get("_dir", "."), e["src"]), e.get("fx", 0.5), e.get("fy", 0.5)))
             sc["dur"] = dur
             self.scenes.append(sc)
         self.total = sum(s["dur"] for s in self.scenes)
@@ -250,7 +436,14 @@ class Short:
         tl = lt - (TEXT_DELAY if i > 0 else 0.0)          # 前の場面の文字が消えてから出す
         illus.CUR_LT = lt if i == 0 else 99.0          # キャラが歩いて登場するのは最初の場面だけ
         illus.ENTER_FROM = -1
-        if s.get("photo_img"):                                # 実写風：写真カード（art の小物は使わない）
+        if s.get("photo_imgs"):
+            if s.get("photo_mode") == "stack":
+                lay = multi_photo_layer(s["photo_imgs"], lt, s["dur"], i)
+            else:
+                lay = collage_layer(s["photo_imgs"], s["photo_labels"], lt, s["dur"], i)
+            if i == 0:
+                lay = with_alpha(lay, ease(lt / 0.35))
+        elif s.get("photo_img"):                                # 実写風：写真カード（art の小物は使わない）
             lay = photo_card(s["photo_img"], lt, s["dur"], i)
             if i == 0:
                 lay = with_alpha(lay, ease(lt / 0.35))

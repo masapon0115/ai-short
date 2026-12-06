@@ -51,8 +51,9 @@ def search(query, limit=20):
         if ii.get("mime") not in ("image/jpeg", "image/png"): continue
         if ii.get("width", 0) < 1000: continue
         if not OK_LICENSE.match(lic) or BAD.search(lic): continue
-        if m.get("Restrictions", {}).get("value"):          # 肖像権・商標などの注意書きがある物は避ける
-            continue
+        restr = {x.strip() for x in _plain(m.get("Restrictions", {}).get("value", "")).split("|") if x.strip()}
+        if restr - {"personality"}:                          # 商標などの注意書きがある物は避ける
+            continue                                         # （肖像権の注意だけの人物写真は、報道・解説の用途で使ってよい）
         artist = _plain(m.get("Artist", {}).get("value", "")) or "不明"
         out.append({"title": p["title"], "page": ii.get("descriptionurl"), "url": ii.get("thumburl") or ii.get("url"),
                     "width": ii["width"], "height": ii["height"], "artist": artist[:80], "license": lic,
