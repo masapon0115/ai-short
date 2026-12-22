@@ -1,0 +1,6 @@
+[
+ {"name": "score_columns", "what": "目盛り付きガラス管2本。中の棒の高さが点数（いまは65と61）", "topics": ["点数くらべ", "ベンチマーク", "性能の比較"], "date": "2026-12-23", "used_in": ["2026-12-23 claude-opus-5-6-fallback"], "note": "make.py の A,B を変えると別の点数にできる"},
+ {"name": "model_router", "what": "質問がフィルターで分かれ、上の機械（閉じている）か下の機械へ流れる振り分け機", "topics": ["安全フィルター", "モデルの切り替え", "データの振り分け"], "date": "2026-12-23", "used_in": ["2026-12-23 claude-opus-5-6-fallback"], "note": "amber_ball を管の中で動かして使う"},
+ {"name": "glass_beads_200", "what": "金属の皿に並んだ200個のガラス玉。1個だけ琥珀色", "topics": ["0.5%", "200回に1回", "まれな出来事", "割合"], "date": "2026-12-23", "used_in": ["2026-12-23 claude-opus-5-6-fallback"], "note": "NX,NY を変えると別の割合にできる"},
+ {"name": "amber_ball", "what": "琥珀色のつやつやの玉1個", "topics": ["動く部品", "質問", "データ"], "date": "2026-12-23", "used_in": ["2026-12-23 claude-opus-5-6-fallback"], "note": "ほかの絵に重ねて動かす"}
+]
