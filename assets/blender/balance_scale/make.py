@@ -1,4 +1,4 @@
-"""てんびん：左の皿にハート（安心）、右の皿にこんがらがったコード（不便・めんどう）、まん中の柱にAIチップ"""
+"""てんびん：左の皿にハート（安心）、右の皿に困り顔（不便）、まん中の柱にAIチップ"""
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from _common import *
 out, w, h, s = args(); reset(w, h, s); studio(1.05, (0, 0, 1.8))
@@ -31,7 +31,6 @@ for sx in (-1, 1):
     cyl((x, 0, ZP), .92, .07, STEEL(), .03); torus((x, 0, ZP + .05), .90, .045, STEEL()); cyl((x, 0, ZP + .045), .84, .02, DARKMETAL(), .005)
     cyl((x, 0, ZP - .08), .3, .1, GUN(), .04)
 # 左：ハート（安心）
-import random
 x, z = -PX, ZP + .06
 HEART = mat("heart", (.50, .025, .045), 0, .1, coat=1)
 def heart_mesh():                                       # ふっくらしたハート（輪郭を奥行き方向に丸くすぼめる）
@@ -47,19 +46,15 @@ def heart_mesh():                                       # ふっくらしたハ�
     done(o, HEART); return o
 o = heart_mesh(); o.location = (x, 0, z + .80)
 cyl((x, 0, z + .03), .34, .07, GUN(), .03); cyl((x, 0, z + .08), .24, .04, STEEL(), .015); cyl((x, 0, z + .19), .04, .24, STEEL(), .005)
-# 右：こんがらがったコード（不便・めんどう）
-x = PX; rnd = random.Random(7); CORD = mat("cord", (.80, .36, .05), 0, .28, coat=.6)
-def tangle(n, r0, rad, m, seed, ends):
-    rr = random.Random(seed); pts = []; d = Vector((1, 0, 0))
-    for k in range(n):
-        d = (d + Vector([rr.gauss(0, 1.0) for _ in range(3)])).normalized(); q = d * r0 * rr.uniform(.72, 1.0)
-        pts.append((x + q.x * 1.1, q.y * .8, z + .50 + q.z * .95))
-    tube(ends[0] + pts + ends[1], rad, m)
-tangle(30, .46, .042, CORD, 3, ([(x + .62, -.42, z + .05), (x + .45, -.45, z + .06)], [(x - .35, -.46, z + .10), (x - .52, -.44, z + .055)]))
-tangle(24, .44, .036, BLACK(), 11, ([(x - .1, -.5, z + .04)], [(x + .3, .3, z + .06)]))
-R9 = (0, math.radians(90), math.radians(14))                       # 抜けたプラグ
-box((x - .60, -.46, z + .07), (.2, .13, .11), BLACK(), .03, (0, 0, math.radians(8)))
-for dy in (-.032, .032): box((x - .74, -.48 + dy, z + .07), (.11, .012, .05), GOLD, .004, (0, 0, math.radians(8)))
+# 右：困り顔（不便）
+x = PX; FACE = mat("face", (.80, .43, .03), 0, .13, coat=1); FR, FZ = .56, z + .58
+ball((x, 0, FZ), FR, FACE, 96)
+def on(px, pz, r=FR + .006): return (x + px, -math.sqrt(max(0, r * r - px * px - pz * pz)), FZ + pz)
+for e in (-1, 1):
+    o = ball(on(e * .19, .07), .066, BLACK()); o.scale = (1, .5, 1.35)
+    tube([on(e * .33, .20), on(e * .22, .27), on(e * .11, .31)], .023, BLACK())
+tube([on(-.19, -.25), on(-.1, -.175), on(0, -.15), on(.1, -.175), on(.19, -.25)], .025, BLACK())
+SW = mat("sweat", (.35, .65, .9), 0, .05, .6, 1.33, coat=1); o = ball(on(.36, .25, FR + .03), .07, SW); o.scale = (.8, .7, 1.3)
 # まん中：AIチップ
 box((0, -.16, 1.72), (.98, .1, .98), mat("pcb", (.03, .13, .11), 0, .3, coat=.6), .03); box((0, -.235, 1.72), (.66, .07, .66), STEEL(), .03); box((0, -.275, 1.72), (.52, .02, .52), BLACK(), .015)
 for k in range(9):
