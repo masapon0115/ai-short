@@ -25,11 +25,15 @@ COLORS = {"white": (245, 246, 250), "acc": (255, 200, 60), "acc2": (120, 210, 25
 WHITE, ACC, MUTED = COLORS["white"], COLORS["acc"], COLORS["muted"]
 VOICE_LEAD = 0.3
 # スマホの YouTube ショートで画面に重なる所を避ける（安全な範囲）：
-#   下の約2割（y>1530）はタイトル・チャンネル名、右端（x>890 の y 1000〜1700）はいいね・コメント等のボタン
+#   2026-12-23 に実際のスマホ（縦長の画面）のスクリーンショットで測った値（動画の座標）：
+#   上 y<205 は戻る・検索ボタン、下 y>1415 はアカウント名・タイトル、右 x>905 の y>1000 はいいね等のボタン、
+#   左右は約40pxずつ画面の外に切れる
 SAFE_L, SAFE_R = 60, 880                 # 見出し・字幕はこの横幅に収める
 SAFE_CX = (SAFE_L + SAFE_R) // 2         # 見出し・字幕の中心（右のボタンを避けて少し左寄せ）
-CAP_Y = 1215                             # 字幕の上端（下の約2割より上で終わる位置）
-HEAD_Y = 912                             # 見出しの1行目の上端（写真・イラストのすぐ下）
+SAFE_TOP, SAFE_BOTTOM = 215, 1400         # 文字はこの高さの間に収める
+BADGE_Y = SAFE_TOP                       # 番組名と日付の札（写真・イラストの枠の上）
+CAP_Y = 1160                             # 字幕の上端（3行＋出典でも SAFE_BOTTOM より上で終わる位置）
+HEAD_Y = 880                             # 見出しの1行目の上端（写真・イラストのすぐ下）
 
 def font(path, size): return ImageFont.truetype(path, size, index=0)
 
@@ -108,12 +112,12 @@ def wrap(txt, f, maxw):
 def caption_layer(txt):
     f = font(FM, 42)
     lines = wrap(txt, f, SAFE_R - SAFE_L - 40)
-    lh = 62
-    box = Image.new("RGBA", (SAFE_R - SAFE_L, lh * len(lines) + 48), (0, 0, 0, 0))
+    lh = 56
+    box = Image.new("RGBA", (SAFE_R - SAFE_L, lh * len(lines) + 34), (0, 0, 0, 0))
     d = ImageDraw.Draw(box)
     d.rounded_rectangle((0, 0, box.width - 1, box.height - 1), 28, fill=(8, 8, 20, 205))
     for i, ln in enumerate(lines):
-        d.text(((box.width - f.getlength(ln)) / 2, 22 + i * lh), ln, font=f, fill=WHITE + (255,))
+        d.text(((box.width - f.getlength(ln)) / 2, 12 + i * lh), ln, font=f, fill=WHITE + (255,))
     return box
 
 from music import make_music   # シネマティック・アンビエントのBGM（music.py）
@@ -138,7 +142,7 @@ def encode_mail(src, dst, target_mb=2.9):
         except OSError: pass
     print("mail", round(os.path.getsize(dst) / 1e6, 2), "MB", dst)
 
-PHOTO_BOX = (40, 232, 1040, 900)      # 写真カードの位置（イラスト枠とほぼ同じ。下の見出しと重ならない）
+PHOTO_BOX = (60, 275, 1020, 868)      # 写真カードの位置（イラスト枠とほぼ同じ。下の見出しと重ならない）
 
 def load_photo(path, fx=0.5, fy=0.5):
     """写真とクレジットを読み込み、カードより少し大きめ（ズーム用）に切り抜いておく。fx/fy は見せたい所（0〜1）"""
@@ -451,8 +455,8 @@ class Short:
             il = parts.draw_recipe(s.get("art", {}), lt, gt, s["dur"])   # 寄ったり引いたりのカメラ込み
             if i == 0:
                 il = with_alpha(il, ease(lt / 0.35))
-            il = il.resize((int(il.width * 0.9), int(il.height * 0.9)), Image.BICUBIC)   # 左右が切れないよう少し小さく
-            illus._composite(lay, il, (W - il.width) / 2, 250)
+            il = il.resize((int(il.width * 0.87), int(il.height * 0.87)), Image.BICUBIC)   # 左右が切れないよう少し小さく
+            illus._composite(lay, il, (W - il.width) / 2, PHOTO_BOX[1])
         for (im, y, dl) in s["layers"]:
             u = (tl - dl) / 0.55
             if u <= 0: continue
@@ -487,8 +491,8 @@ class Short:
             il, tx = with_alpha(il, k), with_alpha(tx, k)
         fr.alpha_composite(il)
         fr.alpha_composite(tx)
-        # 番組名と日付は、写真・イラストの左上に小さな札で（画面の一番上は時計や戻るボタンで隠れるため）
-        fr.alpha_composite(self.badge, (W - 50 - self.badge.width, 246))   # 左上は案内役が出るので右上に
+        # 番組名と日付は、検索ボタンより下・写真やイラストの枠より上に置く（どちらとも重ならない）
+        fr.alpha_composite(self.badge, (PHOTO_BOX[2] - self.badge.width, BADGE_Y))
         return fr.convert("RGB")
 
     def starts(self):
