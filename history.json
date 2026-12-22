@@ -12,5 +12,12 @@
         "title": "OpenAIがロボット専門チームを解散！？専用AIより汎用AIの時代へ",
         "theme": "circuit",
         "character": "ゼネ"
+    },
+    {
+        "date": "2026-12-22",
+        "slug": "gpt-ada-cpu",
+        "title": "AIがCPUをゼロから設計！？「GPT-Ada」の実力とは？",
+        "theme": "holo",
+        "character": "なし（Blenderの絵と写真）"
     }
 ]

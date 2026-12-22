@@ -1,0 +1,79 @@
+[
+ {
+  "name": "cpu-core",
+  "what": "CPUの心臓部。基板の上に部品が組み上がる",
+  "topics": "CPU・半導体・設計",
+  "made": "2026-12-22",
+  "used_in": [
+   "gpt-ada-cpu"
+  ],
+  "image": "assets/blender/cpu-core/cpu-core.png",
+  "script": "assets/blender/_scripts/gpt_ada_cpu.py 0 出力先 still|anim"
+ },
+ {
+  "name": "ai-dome",
+  "what": "ガラスのドームに入ったAIと、企業のビル・研究機関のフラスコ",
+  "topics": "限定公開のAI・提携",
+  "made": "2026-12-22",
+  "used_in": [
+   "gpt-ada-cpu"
+  ],
+  "image": "assets/blender/ai-dome/ai-dome.png",
+  "script": "assets/blender/_scripts/gpt_ada_cpu.py 1 出力先 still|anim"
+ },
+ {
+  "name": "spec-to-area",
+  "what": "仕様書から、広さに上限のある箱へ部品を入れる",
+  "topics": "設計の条件・制限",
+  "made": "2026-12-22",
+  "used_in": [
+   "gpt-ada-cpu"
+  ],
+  "image": "assets/blender/spec-to-area/spec-to-area.png",
+  "script": "assets/blender/_scripts/gpt_ada_cpu.py 2 出力先 still|anim"
+ },
+ {
+  "name": "ten-chips-90",
+  "what": "10個のチップのうち9個に合格の印",
+  "topics": "90%・合格率",
+  "made": "2026-12-22",
+  "used_in": [
+   "gpt-ada-cpu"
+  ],
+  "image": "assets/blender/ten-chips-90/ten-chips-90.png",
+  "script": "assets/blender/_scripts/gpt_ada_cpu.py 3 出力先 still|anim"
+ },
+ {
+  "name": "bars-1-2-5",
+  "what": "1倍・約2倍・約5倍の棒グラフ",
+  "topics": "性能の比較",
+  "made": "2026-12-22",
+  "used_in": [
+   "gpt-ada-cpu"
+  ],
+  "image": "assets/blender/bars-1-2-5/bars-1-2-5.png",
+  "script": "assets/blender/_scripts/gpt_ada_cpu.py 4 出力先 still|anim"
+ },
+ {
+  "name": "estimate-unverified",
+  "what": "画面の中の推定と、第三者の検証が「？」の書類",
+  "topics": "未検証・シミュレーション",
+  "made": "2026-12-22",
+  "used_in": [
+   "gpt-ada-cpu"
+  ],
+  "image": "assets/blender/estimate-unverified/estimate-unverified.png",
+  "script": "assets/blender/_scripts/gpt_ada_cpu.py 5 出力先 still|anim"
+ },
+ {
+  "name": "robot-chip",
+  "what": "チップを持つロボットと、楽しみ・少し怖いの玉",
+  "topics": "問いかけ・締め",
+  "made": "2026-12-22",
+  "used_in": [
+   "gpt-ada-cpu"
+  ],
+  "image": "assets/blender/robot-chip/robot-chip.png",
+  "script": "assets/blender/_scripts/gpt_ada_cpu.py 6 出力先 still|anim"
+ }
+]
