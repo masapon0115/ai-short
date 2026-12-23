@@ -3,5 +3,9 @@
  {"name": "model_router", "what": "質問がフィルターで分かれ、上の機械（閉じている）か下の機械へ流れる振り分け機", "topics": ["安全フィルター", "モデルの切り替え", "データの振り分け"], "date": "2026-12-23", "used_in": ["2026-12-23 claude-opus-5-6-fallback"], "note": "amber_ball を管の中で動かして使う"},
  {"name": "glass_beads_200", "what": "金属の皿に並んだ200個のガラス玉。1個だけ琥珀色", "topics": ["0.5%", "200回に1回", "まれな出来事", "割合"], "date": "2026-12-23", "used_in": ["2026-12-23 claude-opus-5-6-fallback"], "note": "NX,NY を変えると別の割合にできる"},
  {"name": "amber_ball", "what": "琥珀色のつやつやの玉1個", "topics": ["動く部品", "質問", "データ"], "date": "2026-12-23", "used_in": ["2026-12-23 claude-opus-5-6-fallback"], "note": "ほかの絵に重ねて動かす"},
- {"name": "balance_scale", "what": "てんびん。左にハート（安心）、右に困り顔（不便）、まん中にAIチップ", "topics": ["安心と不便", "賛成と反対", "規制", "問いかけ"], "date": "2026-12-23", "used_in": ["2026-12-23 claude-opus-5-6-fallback"], "note": "皿の上の物を替えて使い回せる"}
+ {"name": "balance_scale", "what": "てんびん。左にハート（安心）、右に困り顔（不便）、まん中にAIチップ", "topics": ["安心と不便", "賛成と反対", "規制", "問いかけ"], "date": "2026-12-23", "used_in": ["2026-12-23 claude-opus-5-6-fallback"], "note": "皿の上の物を替えて使い回せる"},
+ {"name": "loop_ring", "what": "金属とガラスのリング型加速器。まん中の盤は空で、数字を後から重ねられる", "topics": ["くり返し", "ループ", "回すほど上がる数字", "加速"], "date": "2026-12-24", "used_in": ["2026-12-24 nvidia-dory2-loop"], "note": "輪の中を光の玉が回る動きは、動画側で重ねる"},
+ {"name": "layer_stack", "what": "ガラスの板52枚の断面（銀14・琥珀24・銀14）。まん中だけ上のガラス管で戻る", "topics": ["AIの層", "モデルの中身", "くり返す部分"], "date": "2026-12-24", "used_in": ["2026-12-24 nvidia-dory2-loop"], "note": "枚数は make.py の range で変えられる"},
+ {"name": "loop_dial", "what": "1〜4の目盛りが付いた金属の切りかえダイヤル", "topics": ["設定の切りかえ", "段階", "軽さと賢さ"], "date": "2026-12-24", "used_in": ["2026-12-24 nvidia-dory2-loop"], "note": "環境変数 DIAL=1〜4 で針の位置が変わる"},
+ {"name": "loop_compare", "what": "光る輪が1つの機械と、輪が4つの機械", "topics": ["比べっこ", "1回と4回", "問いかけ"], "date": "2026-12-24", "used_in": ["2026-12-24 nvidia-dory2-loop"], "note": "machine(x, n) の n で輪の数が変わる"}
 ]
