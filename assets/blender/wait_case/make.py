@@ -10,7 +10,7 @@ for x in (-3.55, 3.55):
 cx = -1.75
 cyl((cx, 0, .7), 1.5, .2, CHROME(), .05); torus((cx, 0, .82), 1.42, .05, COPPER()); cyl((cx, 0, 1.0), .5, .5, CHROME(), .05)
 def rb(loc, size, m, b=.03): 
-    o = box((0, 0, 0), size, m, b); R = __import__("mathutils").Euler((math.radians(62), 0, math.radians(14))).to_matrix(); o.rotation_euler = R.to_euler(); o.location = Vector((cx, 0, 2.0)) + R @ Vector(loc)
+    o = box((0, 0, 0), size, m, b); bpy.context.view_layer.objects.active = o; R = __import__("mathutils").Euler((math.radians(62), 0, math.radians(14))).to_matrix(); o.rotation_euler = R.to_euler(); o.location = Vector((cx, 0, 2.0)) + R @ Vector(loc)
 rb((0, 0, 0), (1.45, 1.45, .13), PCB); rb((0, 0, .13), (.92, .92, .14), CHROME(), .04); rb((0, 0, .27), (.68, .68, .2), HONEY(), .06)
 for i in range(9):
     t = (i - 4) * .145
