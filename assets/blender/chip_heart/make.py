@@ -1,6 +1,9 @@
 """心臓のように脈打つAIチップと、砕け散るガラスのシールド（動く版つき）
 静止画: blender -b --python make.py -- 出力.png [幅 高さ サンプル数]   環境変数 T=秒（既定 3.05。2.75秒で割れる）
-動く版: FRAMES=開始:終わり:刻み FPS=20 を付けると 出力_0000.png … を連番で描く。SHIELD=0 でシールドなし"""
+動く版: FRAMES=開始:終わり:刻み FPS=20 を付けると 出力_0000.png … を連番で描く。SHIELD=0 でシールドなし
+BURST=割れる秒 / BEATS=鼓動の秒をカンマ区切り（最初の3拍でひびが伸びる。CRACKT で指定も可）/ NOCRACK=1 でひびなし（逆再生でシールドが組み上がる）
+ASM=秒 を付けると、散らばった破片が集まってその秒にシールドが完成する
+ANG=縦,傾き,横（度）/ NUM=表面の文字（既定 8）"""
 import sys, os, random; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from _common import *
 from mathutils import Matrix, Euler, noise
@@ -9,7 +12,8 @@ out, W, H, S = args(1080, 1400, 96); reset(W, H, S); random.seed(8); V = Vector
 sc = bpy.context.scene; sc.view_settings.view_transform = "Filmic"; sc.view_settings.look = "High Contrast"; sc.render.use_persistent_data = True
 sc.cycles.film_transparent_glass = False; sc.cycles.max_bounces = 6; sc.cycles.transparent_max_bounces = 24
 bg = sc.world.node_tree.nodes["Background"]; bg.inputs[0].default_value = (.10, .14, .22, 1); bg.inputs[1].default_value = .4
-BURST = 2.75; BEATS = (.30, 1.15, 1.95, 2.62, 3.45, 4.3)
+_f = lambda k, d: tuple(map(float, os.environ.get(k, d).split(",")))
+BURST = _f("BURST", "2.75")[0]; BEATS = _f("BEATS", ".30,1.15,1.95,2.62,3.45,4.3"); CT = _f("CRACKT", ",".join(map(str, BEATS[1:4]))); ANG = _f("ANG", "-20,5,-26"); ASM = _f("ASM", "0")[0]
 def g(x): return 0 if x <= 0 else x / .085 * math.exp(1 - x / .085)
 def pulse(t): return sum((.62 + .16 * min(i, 3)) * (g(t - b) + .5 * g(t - b - .24)) for i, b in enumerate(BEATS)) + .10 + .10 * min(1, t / BURST) + .16 * (t > BURST)
 
@@ -53,13 +57,13 @@ for i in range(N):
     for j in range(N):
         x = (i - (N - 1) / 2) * 2 * R / N; z = (j - (N - 1) / 2) * 2 * R / N; o = add(box((0, 0, 0), (2 * R / N * .965, .22, 2 * R / N * .965), TILE, .035)); tiles.append((o, x, z, random.uniform(-1, 1)))
 bpy.ops.mesh.primitive_grid_add(x_subdivisions=48, y_subdivisions=48, size=2 * R); core = add(bpy.context.object); done(core, HOT); base = [v.co.copy() for v in core.data.vertices]
-f = bpy.data.fonts.load("/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc"); c = bpy.data.curves.new("t", "FONT"); c.body = "8"; c.font = f; c.size = 2.9; c.extrude = .05; c.bevel_depth = .025; c.bevel_resolution = 3; c.align_x = "CENTER"; c.align_y = "CENTER"
+f = bpy.data.fonts.load("/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc"); c = bpy.data.curves.new("t", "FONT"); c.body = os.environ.get("NUM", "8"); c.font = f; c.size = 2.9; c.extrude = .05; c.bevel_depth = .025; c.bevel_resolution = 3; c.align_x = "CENTER"; c.align_y = "CENTER"
 num = bpy.data.objects.new("n", c); bpy.context.collection.objects.link(num); c.materials.append(NUM); add(num); num.rotation_euler = (math.pi / 2, 0, 0)
 hl = bpy.data.lights.new("h", "POINT"); hl.color = (1, .32, .08); hl.shadow_soft_size = .5; ho = bpy.data.objects.new("h", hl); bpy.context.collection.objects.link(ho); add(ho); ho.location = (0, -2.3, 0)
 # ---- シールド：多面体のガラス ----
 gm = bpy.data.materials.new("shield"); gm.use_nodes = True; n = gm.node_tree.nodes; L = gm.node_tree.links.new; n.clear()
 o_ = n.new("ShaderNodeOutputMaterial"); mx = n.new("ShaderNodeMixShader"); tr = n.new("ShaderNodeBsdfTransparent"); gl = n.new("ShaderNodeBsdfGlossy"); lw = n.new("ShaderNodeLayerWeight"); mr = n.new("ShaderNodeMapRange")
-tr.inputs[0].default_value = (.95, .98, 1, 1); gl.inputs[0].default_value = (.72, .88, 1, 1); gl.inputs[1].default_value = .04; lw.inputs[0].default_value = .30
+tr.inputs[0].default_value = (.95, .98, 1, 1); gl.inputs[0].default_value = (.42, .52, .62, 1); gl.inputs[1].default_value = .09; lw.inputs[0].default_value = .30
 mr.inputs["To Min"].default_value = .035; mr.inputs["To Max"].default_value = .62; L(lw.outputs["Facing"], mr.inputs[0]); L(mr.outputs[0], mx.inputs[0]); L(tr.outputs[0], mx.inputs[1]); L(gl.outputs[0], mx.inputs[2]); L(mx.outputs[0], o_.inputs[0])
 EDGE = mat("edge", (.42, .74, 1), emit=1.1); CRACK = mat("crack", (1, .50, .16), emit=5); shards = []
 if os.environ.get("SHIELD") != "0":
@@ -105,16 +109,16 @@ def pose(t):
         o.location = (x * (s + .06 * A), -.10 - d - .05 * A * (1 + r), z * (s + .06 * A)); o.rotation_euler = (-math.atan(dz) * .8 + r * .05 * A, 0, math.atan(dx) * .8)
     for v, b in zip(core.data.vertices, base): d, s = dome(b.x, b.y, A); v.co = (b.x * s, -.02 - d * .97, b.y * s)
     core.data.update(); num.location = (0, -.30 - dome(0, 0, A)[0] - .10 * A, 0); num.scale = (NS * (1 + .14 * A),) * 3
-    k = 1 + .045 * A; root.scale = (k, k, k); root.rotation_euler = (math.radians(-20), math.radians(5), math.radians(-26 + 4 * t)); root.location = (random.uniform(-1, 1) * .03 * (BURST < t < BURST + .3), 0, 0)
+    k = 1 + .045 * A; root.scale = (k, k, k); root.rotation_euler = (math.radians(ANG[0]), math.radians(ANG[1]), math.radians(ANG[2] + 2.2 * t)); root.location = (random.uniform(-1, 1) * .03 * (BURST < t < BURST + .3), 0, 0)
     for o, C, nn, d, sp, ax, cr_, tc in shards:
-        u = t - BURST; m = o.data
+        u = (ASM - t) * .6 if ASM else t - BURST; m = o.data
         idx = 1 if u > 0 else 0
         for p in list(m.polygons)[1:4]: p.material_index = idx
-        if u <= 0: o.location = C + nn * (.03 * A + (.035 + .05 * A if cr_ and t > tc else 0)); o.rotation_euler = tuple(ax * (.035 if cr_ and t > tc else 0))
+        if u <= 0: o.scale = (1,) * 3; o.location = C + nn * (.03 * A + (.035 + .05 * A if cr_ and t > tc else 0)); o.rotation_euler = tuple(ax * (.035 if cr_ and t > tc else 0))
         else:
             q = 5.2 * (1 - math.exp(-u * 1.5)) * sp; o.location = C + d * q + V((0, 0, -.5 * u * u)); o.rotation_euler = tuple(ax * (1 - math.exp(-u * 1.3)) * 2.6); o.scale = (.93,) * 3
     for cu, o, st in cracks:
-        k = max(0, min(1, (t - (BEATS[st + 1] - .02)) / .16)); cu.bevel_factor_end = k; o.hide_render = k <= 0 or t > BURST; o.location = -hv * 0
+        k = max(0, min(1, (t - (CT[st] - .02)) / .16)); cu.bevel_factor_end = k; o.hide_render = k <= 0 or t > BURST or bool(ASM) or bool(os.environ.get('NOCRACK')); o.location = -hv * 0
     bpy.context.view_layer.update()
 
 t0 = (0, 0, 0); softbox((-6, -6, 6), t0, 2.4, 760, (1, .96, .90), 5); softbox((7, -4, 1), t0, 1, 260, (.60, .78, 1), 7); softbox((-4, 6, 5), t0, 1.5, 900, (.42, .64, 1), 7); softbox((5, 6, 4), t0, 1.5, 900, (.42, .64, 1), 7); softbox((0, -5, 9), t0, 5, 300, (1, 1, 1), 1.5)
