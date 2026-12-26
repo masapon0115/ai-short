@@ -2,7 +2,7 @@
 """ナレーション音声をElevenLabsで作る（クラウドの作業環境で実行）
 
 使い方: python3 voice.py narration.txt OUTDIR
-  - 環境変数 ELEVENLABS_API_KEY（必須）、ELEVENLABS_VOICE_ID（任意。既定は Shin M）
+  - 環境変数 ELEVENLABS_API_KEY（必須）、ELEVENLABS_VOICE_ID（任意。既定は Akira）
   - yomi.txt（読み替え辞書：「書き方=読み方」）が同じフォルダにあれば、送る前に置き換える
   - OUTDIR に voice00.mp3, voice01.mp3 ... を書く。失敗したら終了コード1と理由を表示
   - 抑揚を自然にするため、既定では台本全体を「1回の通し読み」で作る（eleven_v3 モデル）。
@@ -14,13 +14,13 @@
   - 通し読みに失敗したときは、1行ずつ作る方式に切り替える
   - かな書きの数字の間の空白など、不要な間を作る空白を取り除く
   - 各行の頭とお尻の無音を削って、行と行のあいだが空きすぎないようにする
-  - 任意の環境変数：ELEVENLABS_MODEL（既定 eleven_v3）、ELEVENLABS_VOICE_ID（既定 ichikawa：明るい若い男性）、
+  - 任意の環境変数：ELEVENLABS_MODEL（既定 eleven_v3）、ELEVENLABS_VOICE_ID（既定 Akira：明るくはっきりした若い男性）、
     ELEVENLABS_SPEED（1行ずつ方式のときだけ使う。既定 1.0）
 """
 import base64, json, os, re, subprocess, sys, time, urllib.request, urllib.error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_VOICE = "58CoJW3ZMfFnWDAQu1tV"   # Ichikawa - 明るく親しみやすい若い男性（依頼主が選んだ声）
+DEFAULT_VOICE = "CtUbzbpXB2NakSL8sYID"   # Akira - Bright, Clear & Friendly：明るくはっきりした若い男性（依頼主が2026-12-27に選んだ声）
 DEFAULT_MODEL = "eleven_v3"
 
 def load_yomi():
