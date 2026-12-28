@@ -3,6 +3,7 @@ blender -b --python make.py -- 出力.png [幅 高さ サンプル数]     止�
 FRAMES=0-66 STEP=1 を付けると動きの連番（30fps・ぶれ付き）を 出力_000.png〜 に描く。POINTS=ファイル.json で、文字を重ねる位置を書き出す"""
 import sys, os, json; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from _common import *; from _laptop import *
+from mathutils import Quaternion
 from bpy_extras.object_utils import world_to_camera_view as proj
 out, w, h, s = args(1500, 1000, 96); sc = reset(w, h, s); studio(1.5, (0, 0, .6)); softbox((10, -3, 5), (4, 0, 1), 3, 520); softbox((9, 4, 4), (4, 1, 1.5), 2, 240); softbox((-3, -7, 8), (-7, 0, .5), 4, 700); softbox((-9, 2, 7), (-6, 0, .5), 4, 300)
 N = 66; X0, X1 = 4.0, -7.0; CX = (X0 + X1) / 2                       # 本体の位置・分身が止まる位置（11か月ぶん離れる）
@@ -37,15 +38,15 @@ def state(f):
     t = f / 30; r = e3((t - .02) / .55); u = min(1, max(0, (t - .42) / .95)); v = u * u * (3 - 2 * u) if u < .35 else None    # すうっと浮いて → ぴゅーん
     v = 1 - (1 - u) ** 3 if u > 0 else 0
     z = .03 + 1.25 * r * (1 - e3((t - .85) / .85)); x = X0 - .22 * r + (X1 - X0 + .22) * v
-    c = e3((t - .72) / 1.42); az, el, R = math.radians(27 + 6 * c), math.radians(10 + 21 * c), 7.4 + 1.5 * c
+    c = e3((t - .72) / 1.42); az, el, R = math.radians(27 + 6 * c), math.radians(10 + 33 * c), 7.4 + 2.9 * c
     T = Vector((X0 - .1, .1, 1.25)).lerp(Vector((X0 - 2.3, .55, .85)), c); al = (0 if f == 0 else .30 + .30 * min(1, r)) + .28 * c
     return x, z, .10 * r * (1 - e3((t - .8) / .8)), al, T + Vector((R * math.cos(el) * math.cos(az), R * math.cos(el) * math.sin(az), R * math.sin(el))), T, 34 - 7 * c
 A0 = Vector((X0, 0, .95)); PC.rotation_mode = "QUATERNION"
 def match(cl, x, z):
-    """分身が、手前の本体とまったく同じ角度に見える向き（カメラから見た方向の差だけ回す）と、置き場所"""
-    u = (X0 - x) / (X0 - X1); k = 1 - .16 * u; G = Vector((x, 0, z - .03 + .95 * k + .32 * u)); return k, (A0 - cl).rotation_difference(G - cl), G
+    """分身の大きさ・向き・中心。本体と同じ大きさ、同じ向き（横の目盛りと平行）で、最後は台にぴったり乗る"""
+    return 1.0, Quaternion(), Vector((x, 0, z - .03 + .95))
 for f in range(N + 1):
-    x, z, tilt, al, cl, tg, ln = state(f); k, q, G = match(cl, x, z); PC.scale = (k,) * 3; PC.rotation_quaternion = q; PC.location = G - q @ Vector((0, 0, .95 * k)); PC.keyframe_insert("scale", frame=f); PC.keyframe_insert("location", frame=f); PC.keyframe_insert("rotation_quaternion", frame=f)
+    x, z, tilt, al, cl, tg, ln = state(f); k, q, G = match(cl, x, z); PC.scale = (k,) * 3; PC.rotation_quaternion = q; PC.location = G - Vector((0, 0, .92)); PC.keyframe_insert("scale", frame=f); PC.keyframe_insert("location", frame=f); PC.keyframe_insert("rotation_quaternion", frame=f)
     for a, b in FAC: a.default_value = al; a.keyframe_insert("default_value", frame=f)
     cam.location = cl; cam.rotation_mode = "QUATERNION"; cam.rotation_quaternion = (tg - cl).to_track_quat("-Z", "Y"); cam.data.lens = ln
     cam.keyframe_insert("location", frame=f); cam.keyframe_insert("rotation_quaternion", frame=f); cam.data.keyframe_insert("lens", frame=f)
@@ -58,10 +59,10 @@ if "POINTS" in os.environ:                                           # 文字・
     json.dump(P, open(os.environ["POINTS"], "w"))
 if "BUBBLE" in os.environ:                                           # 名前の吹き出しだけを、止まった後と同じカメラで描く（BUBBLE=near 本体 / far 分身。LABEL=文字）
     from _bubble import bubble
-    from mathutils import Euler, Quaternion
+    from mathutils import Euler
     far = os.environ["BUBBLE"] == "far"; sc.frame_set(N); x, z, _, _, cl, _, _ = state(N); bs, q, G = match(cl, x, z) if far else (1.0, Quaternion(), A0)
     for o in [o for o in bpy.data.objects if o.type in ("MESH", "FONT", "CURVE", "LIGHT")]: bpy.data.objects.remove(o, do_unlink=True)
-    K, TP = (.90 if far else .76), (2.0, -1.3); g = bubble(os.environ.get("LABEL", "Opus 5.6"), "amber" if far else "blue", TP)
+    K, TP = (.95 if far else .76), (2.0, -1.3); g = bubble(os.environ.get("LABEL", "Opus 5.6"), "amber" if far else "blue", TP)
     tipw = G + q @ (Vector((-1.62, -1.42, 1.07)) * bs); R = q @ Euler((0, 0, math.pi / 2 + math.radians(40))).to_quaternion()      # しっぽの先＝画面の左上のかど。2台とも同じ位置・同じ向きに見える
     g.rotation_mode = "QUATERNION"; g.scale = (K * bs,) * 3; g.rotation_quaternion = R; g.location = tipw - R @ (Vector((TP[0], 0, TP[1])) * K * bs)
     v = proj(sc, cam, tipw); print("TIP", round(v.x, 4), round(1 - v.y, 4)); c = g.location.copy()
