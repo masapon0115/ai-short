@@ -38,9 +38,9 @@ def state(f):
     t = f / 30; r = e3((t - .02) / .55); u = min(1, max(0, (t - .42) / .95)); v = u * u * (3 - 2 * u) if u < .35 else None    # すうっと浮いて → ぴゅーん
     v = 1 - (1 - u) ** 3 if u > 0 else 0
     z = .03 + 1.25 * r * (1 - e3((t - .85) / .85)); x = X0 - .22 * r + (X1 - X0 + .22) * v
-    c = e3((t - .72) / 1.42); az, el, R = math.radians(27 + 6 * c), math.radians(10 + 33 * c), 7.4 + 2.9 * c
-    T = Vector((X0 - .1, .1, 1.25)).lerp(Vector((X0 - 2.3, .55, .85)), c); al = (0 if f == 0 else .30 + .30 * min(1, r)) + .28 * c
-    return x, z, .10 * r * (1 - e3((t - .8) / .8)), al, T + Vector((R * math.cos(el) * math.cos(az), R * math.cos(el) * math.sin(az), R * math.sin(el))), T, 34 - 7 * c
+    c = e3((t - .72) / 1.42); az, el, R = math.radians(27 + 6 * c), math.radians(10 + 33 * c), 7.4 + 3.3 * c
+    T = Vector((X0 - .1, .1, 1.25)).lerp(Vector((X0 - 3.0, .45, 1.25)), c); al = (0 if f == 0 else .30 + .30 * min(1, r)) + .28 * c
+    return x, z, 0, al, T + Vector((R * math.cos(el) * math.cos(az), R * math.cos(el) * math.sin(az), R * math.sin(el))), T, 34 - 7 * c
 A0 = Vector((X0, 0, .95)); PC.rotation_mode = "QUATERNION"
 def match(cl, x, z):
     """分身の大きさ・向き・中心。本体と同じ大きさ、同じ向き（横の目盛りと平行）で、最後は台にぴったり乗る"""
@@ -55,14 +55,14 @@ if "POINTS" in os.environ:                                           # 文字・
     for f in (0, N):
         sc.frame_set(f); bpy.context.view_layer.update(); x = PC.location.x
         q = lambda *a: (lambda v: [round(v.x, 4), round(1 - v.y, 4)])(proj(sc, cam, Vector(a)))
-        P[str(f)] = {"pc_top": q(x - 1.1, 0, 2.0), "ai_top": q(X0 - 1.25, 0, 2.4), "d0": q(X0, 3.05, 0), "d1": q(X1, 3.05, 0)}
+        P[str(f)] = {"pc_top": q(x - 1.1, 0, 2.0), "ai_top": q(X0 - 1.25, 0, 2.4), "d0": q(X0, 2.85, 0), "d1": q(X1, 2.85, 0)}
     json.dump(P, open(os.environ["POINTS"], "w"))
 if "BUBBLE" in os.environ:                                           # 名前の吹き出しだけを、止まった後と同じカメラで描く（BUBBLE=near 本体 / far 分身。LABEL=文字）
     from _bubble import bubble
     from mathutils import Euler
     far = os.environ["BUBBLE"] == "far"; sc.frame_set(N); x, z, _, _, cl, _, _ = state(N); bs, q, G = match(cl, x, z) if far else (1.0, Quaternion(), A0)
     for o in [o for o in bpy.data.objects if o.type in ("MESH", "FONT", "CURVE", "LIGHT")]: bpy.data.objects.remove(o, do_unlink=True)
-    K, TP = (.95 if far else .76), (2.0, -1.3); g = bubble(os.environ.get("LABEL", "Opus 5.6"), "amber" if far else "blue", TP)
+    K, TP = (.95 if far else .76), (2.15, -.95); g = bubble(os.environ.get("LABEL", "Opus 5.6"), "amber" if far else "blue", TP, .34)      # 上から見下ろすので、文字を少し上げて中央に見せる
     tipw = G + q @ (Vector((-1.62, -1.42, 1.07)) * bs); R = q @ Euler((0, 0, math.pi / 2 + math.radians(40))).to_quaternion()      # しっぽの先＝画面の左上のかど。2台とも同じ位置・同じ向きに見える
     g.rotation_mode = "QUATERNION"; g.scale = (K * bs,) * 3; g.rotation_quaternion = R; g.location = tipw - R @ (Vector((TP[0], 0, TP[1])) * K * bs)
     v = proj(sc, cam, tipw); print("TIP", round(v.x, 4), round(1 - v.y, 4)); c = g.location.copy()
