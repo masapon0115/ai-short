@@ -18,8 +18,8 @@ for k in range(12):
 for x in (CX - 7.05, CX + 7.05):
     for y in (-2.45, 2.45): screw((x, y, .03), .06)
 SZ = 1.25
-laptop((X0, 0, .03), SZ, math.pi / 2)                                # 本体（最先端）
-b0 = set(bpy.data.objects); laptop((0, 0, .0), SZ, math.pi / 2); PC = group([o for o in bpy.data.objects if o not in b0], (X0, 0, .03))
+laptop((X0, 0, .03), SZ, math.pi / 2, depth=.71)                                # 本体（最先端）
+b0 = set(bpy.data.objects); laptop((0, 0, .0), SZ, math.pi / 2, depth=.71); PC = group([o for o in bpy.data.objects if o not in b0], (X0, 0, .03))
 FAC = []                                                             # 分身：同じPCを、青白く透ける素材に置きかえる
 def ghost(m):
     n = bpy.data.materials.get("gh_" + m.name)
