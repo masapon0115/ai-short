@@ -41,8 +41,52 @@ def p_body():
 def p_arm(): cyl((0, 0, -.36), .13, .68, NAV(), .05); torus((0, 0, -.25), .14, .03, PNK()); ball((0, 0, -.74), .18, YEL()); cyl((0, 0, -.86), .21, .12, WHT(), .05); [rbox((q * .11, 0, -1.03), (.12, .2, .26), WHT(), .05) for q in (-1, 1)]
 @part(3.4)
 def pointer(): cyl((0, 0, .7), .045, 2.0, C("wood", (.55, .26, .08)), .02); ball((0, 0, 1.72), .1, PNK())
+@part(4.2)
+def a_head():                                            # ためされるAI。むらさきの丸いテレビ頭
+    m = C("pur", (.36, .16, .80)); head(m, WHT(), 2.6, 2.0); cyl((0, 0, 1.12), .22, .24, WHT(), .06); o = torus((0, 0, 1.42), .3, .06, GLD(), X)
+    for q in (-1, 1): ball((q * 1.0, -.62, -.62), .1, PNK())
+@part(3.0)
+def a_base():
+    m = C("pur", (.36, .16, .80)); cyl((0, 0, .45), .3, .5, NAV(), .06); cyl((0, 0, 0), 1.05, .6, m, .16); cyl((0, 0, -.34), 1.2, .16, WHT(), .06); torus((0, 0, .22), .8, .05, GLD())
+    for k in range(5): a = math.radians(-90 + (k - 2) * 24); ball((1.03 * math.cos(a), 1.03 * math.sin(a), 0), .1, [PNK, GLD, YEL, TEAL, ORG][k]())
+@part(3.0)
+def dial():                                              # 斜め上から見る大きなつまみ。DIAL=角度
+    r = math.radians(-float(os.environ.get("ROT", "0"))); cyl((0, 0, -.35), 1.25, .22, WHT(), .06); cyl((0, 0, -.2), 1.12, .1, NAV(), .03)
+    for k in range(11): a = math.radians(225 - k * 27); box((1.16 * math.cos(a), 1.16 * math.sin(a), -.22), (.07, .07, .05), (PNK if k > 7 else GLD)(), .02)
+    cyl((0, 0, .1), .86, .6, PNK(), .12); cyl((0, 0, .42), .74, .06, WHT(), .02)
+    for k in range(24): a = r + k * math.pi / 12; box((.86 * math.cos(a), .86 * math.sin(a), .06), (.09, .09, .44), PNK(), .035, (0, 0, a))
+    a = r + math.pi / 2; box((.40 * math.cos(a), .40 * math.sin(a), .47), (.13, .55, .08), NAV(), .03, (0, 0, a - math.pi / 2))
+@part(4.0)
+def fridge():
+    rbox((0, 0, 0), (1.7, 1.3, 3.0), C("ice", (.55, .80, .92)), .18); rbox((0, -.64, .75), (1.55, .12, 1.25), WHT(), .1); rbox((0, -.64, -.68), (1.55, .12, 1.45), WHT(), .1)
+    for z in (.45, -.25): cyl((.6, -.78, z), .05, .5, STEEL(), .02)
+    rbox((-.4, -.72, 1.0), (.3, .04, .3), PNK(), .04); rbox((-.1, -.72, .8), (.24, .04, .24), YEL(), .04)
+@part(3.4)
+def curry():
+    cyl((0, 0, -.1), 1.4, .1, WHT(), .04); torus((0, 0, -.03), 1.32, .07, WHT()); o = ball((-.45, 0, .05), .75, WHT()); o.scale = (1, .95, .5); o = ball((.42, -.1, .0), .82, mat("roux", (.42, .15, .02), 0, .12, coat=1)); o.scale = (1, 1, .28)
+    for x, y, m in ((.3, -.5, ORG), (.75, -.2, YEL), (.5, .25, ORG), (.1, -.1, GLD), (.85, .3, TEAL)): o = rbox((x, y, .22), (.24, .24, .18), m(), .05); o.rotation_euler = (.3, .2, x * 3)
+@part(2.8)
+def onion():
+    m = C("oni", (.80, .42, .10)); o = ball((0, 0, 0), .85, m); o.scale = (1, 1, .9)
+    for k in range(10): a = k * math.pi / 5; tube([(.12 * math.cos(a), .12 * math.sin(a), .84), (.80 * math.cos(a), .80 * math.sin(a), .25), (.80 * math.cos(a), .80 * math.sin(a), -.25), (.1 * math.cos(a), .1 * math.sin(a), -.77)], .018, C("oni2", (.50, .20, .03)))
+    [tube([(0, 0, .75), (q * .1, 0, 1.0), (q * .28, 0, 1.2)], .06, C("leaf", (.10, .50, .15))) for q in (-1, 0, 1)]
+# 向きを変えて何枚も描く： 名前@開始:終了:きざみ（度）。dial は回転角
+import itertools
 names = list(P) if A[1] == "all" else A[1].split(",")
-for n in names:
-    f, sz = P[n]; px = int(sz * 230); reset(px, px, SMP); studio(1.15, (0, 0, 0)); bpy.context.scene.render.threads_mode = "FIXED"; bpy.context.scene.render.threads = int(os.environ.get("TH", "2")); bpy.context.scene.view_settings.look = "AgX - Punchy" if "AgX - Punchy" in [i.identifier for i in bpy.types.ColorManagedViewSettings.bl_rna.properties["look"].enum_items] else bpy.context.scene.view_settings.look
-    f(); e, a = math.radians(6), math.radians(-10); c = camera((40 * math.sin(a) * math.cos(e), -40 * math.cos(a) * math.cos(e), 40 * math.sin(e)), (0, 0, 0)); c.data.type = "ORTHO"; c.data.ortho_scale = sz; c.data.clip_end = 200
-    render(os.path.join(OUT, n + ".png")); json.dump({"ppu": 230, "ox": px / 2, "oy": px / 2}, open(os.path.join(OUT, "meta_" + n + ".json"), "w")); print("DONE", n, flush=True)
+for spec in names:
+    n, _, rg = spec.partition("@"); vals = [None]
+    if rg: a0, a1, st = map(int, rg.split(":")); vals = list(range(a0, a1 + 1, st))
+    f, sz = P[n]; pp = int(os.environ.get("PPU", "230"))
+    for v in vals:
+        tag = n if v is None else "%s_%+03d" % (n, v)
+        if v is not None and os.path.exists(os.path.join(OUT, tag + ".png")): continue
+        if n == "dial" and v is not None: os.environ["ROT"] = str(v)
+        px = int(sz * pp); reset(px, px, SMP); studio(1.15, (0, 0, 0)); sc = bpy.context.scene; sc.render.threads_mode = "FIXED"; sc.render.threads = int(os.environ.get("TH", "2"))
+        try: sc.view_settings.look = "AgX - Punchy"
+        except TypeError: pass
+        yaw = -10 if v is None else (0 if n == "dial" else v); el = 42 if n == "dial" else 6
+        before = set(bpy.data.objects); f(); e = bpy.data.objects.new("yaw", None); bpy.context.collection.objects.link(e)
+        for o in list(bpy.data.objects):
+            if o not in before and o is not e and o.parent is None: o.parent = e
+        e.rotation_euler = (0, 0, math.radians(yaw)); er = math.radians(el); c = camera((0, -40 * math.cos(er), 40 * math.sin(er)), (0, 0, 0)); c.data.type = "ORTHO"; c.data.ortho_scale = sz; c.data.clip_end = 200
+        render(os.path.join(OUT, tag + ".png")); json.dump({"ppu": pp, "ox": px / 2, "oy": px / 2}, open(os.path.join(OUT, "meta_" + tag + ".json"), "w")); print("DONE", tag, flush=True)
