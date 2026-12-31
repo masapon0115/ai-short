@@ -231,6 +231,27 @@ def sea():                                               # 無数の玉の海。
 @part(3.0, 5, 0)
 def scroll(): [box((q * .02, -.02 * q, 0), (1.9, .5 - .04 * q, 2.4), PAPER(), .03) for q in range(1)]; box((0, -.27, 0), (1.92, .03, 2.42), BLUEP(), .03); box((0, -.29, .5), (1.4, .02, .5), PAPER(), .01); [box((-.1 * k, -.29, -.2 - k * .22), (1.4 - .2 * k, .02, .06), STEEL(), .005) for k in range(3)]
 
+def brainm(M, freq=6.2):                                 # しわは雑音のうねり。左右の半球を寄せて置く
+    from mathutils import noise
+    for q in (-1, 1):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=7, radius=1, location=(0, 0, 0)); o = bpy.context.object
+        for v in o.data.vertices:
+            n = v.co.normalized(); w = noise.noise_vector(n * 1.6 + Vector((q * 9, 3, 1))) * .45; a = noise.noise((n + w) * 1.9 + Vector((q * 5, 0, 0))); g = min(1, abs(math.sin(a * freq * 1.6)) * 1.5) ** .8
+            r = .88 + .12 * g; x, y, z = n.x * .60 * r, n.y * 1.08 * r, n.z * .74 * r
+            if z < -.2: z = -.2 + (z + .2) * .5
+            v.co = (q * .23 + x * (1 if q * n.x > 0 else .5), y, z)
+        done(o, M)
+@part(3.2, 14, -24)
+def brain():                                             # チップに載った「AIの脳」
+    M = mat("aibrain", (.56, .68, .84), .15, .14, coat=1); brainm(M)
+    for v in list(bpy.data.objects): v.location.z += .34
+    box((0, 0, -.42), (2.1, 2.1, .16), PCB(), .04); box((0, 0, -.31), (1.7, 1.7, .1), STEEL(), .04); box((0, 0, -.25), (1.5, 1.5, .04), mat("glowp", (.95, .42, .06), emit=.75), .02)
+    for i in range(13):
+        t = -.9 + i * .15
+        for q in (-1, 1): box((t, q * 1.1, -.42), (.07, .16, .07), GOLD(), .01); box((q * 1.1, t, -.42), (.16, .07, .07), GOLD(), .01)
+    for q in (-1, 1):
+        for k in (-.5, 0, .5): tube([(q * .95, k - .1, -.3), (q * 1.02, k - .05, .05), (q * .80, k, .28), (q * .58, k, .34)], .028, COPPER())
+
 
 names = list(P) if A[1] == "all" else A[1].split(","); PPU = 300; os.makedirs(OUT, exist_ok=True)
 for n in names:
