@@ -3,7 +3,9 @@ blender -b --python make.py -- 出力フォルダ 部品名,…|all [サンプ�
 import sys, os, json; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from _common import *
 A = sys.argv[sys.argv.index("--") + 1:]; OUT = A[0]; SMP = int(A[2]) if len(A) > 2 else 48; X = (math.pi / 2, 0, 0); Y9 = (0, math.pi / 2, 0)
-C = lambda n, c, **k: mat(n, c, 0, .16, coat=1, **k)
+VIVID = os.environ.get("VIVID", "1") == "1"                # 1=強い色とつや
+C = lambda n, c, **k: mat(n, VC.get(n, c) if VIVID else c, 0, .10 if VIVID else .16, coat=1, **k)
+VC = dict(teal=(.0, .46, .40), teal2=(.0, .20, .26), yel=(1.0, .42, .0), org=(1.0, .16, .0), wht=(.80, .82, .88), pnk=(1.0, .06, .16), nav=(.008, .016, .10), scr=(.002, .004, .012), pur=(.26, .05, .90), cheek=(1.0, .12, .12), ice=(.10, .55, .95), oni=(.90, .36, .02), leaf=(.02, .55, .06))
 TEAL = lambda: C("teal", (.02, .42, .40)); TEAL2 = lambda: C("teal2", (.01, .24, .30)); YEL = lambda: C("yel", (.95, .52, .03)); ORG = lambda: C("org", (.90, .20, .04)); WHT = lambda: C("wht", (.86, .86, .84)); PNK = lambda: C("pnk", (.90, .20, .32)); NAV = lambda: C("nav", (.03, .05, .16)); SCR = lambda: C("scr", (.012, .02, .05)); GLD = lambda: mat("gld", (.9, .62, .2), 1, .2)
 P = {}
 def part(sz):
@@ -100,8 +102,13 @@ for spec in names:
         if v is not None and os.path.exists(os.path.join(OUT, tag + ".png")): continue
         if n in SPIN and v is not None: os.environ["ROT"] = str(v)
         px = int(sz * pp); reset(px, px, SMP); studio(1.15, (0, 0, 0)); sc = bpy.context.scene; sc.render.threads_mode = "FIXED"; sc.render.threads = int(os.environ.get("TH", "2"))
-        try: sc.view_settings.look = "AgX - Punchy"
-        except TypeError: pass
+        if VIVID:                                         # 色をにごらせず、照り返しをくっきり出す
+            sc.view_settings.view_transform = "Standard"; sc.view_settings.exposure = float(os.environ.get("EXPO", "-.95"))
+            sc.world.node_tree.nodes["Background"].inputs[1].default_value = .10
+            softbox((-3.2, -9, 7.5), (0, 0, 0), 1.3, 760, (1, 1, 1), .8); softbox((5.5, -7, 5), (0, 0, 0), .7, 260, (1, .96, .9), 3.5); softbox((7, 4, 2), (0, 0, 0), 2.2, 520, (1, .25, .35), 3); softbox((-7, 4, 1), (0, 0, 0), 2.2, 420, (.25, .55, 1), 3)
+        else:
+            try: sc.view_settings.look = "AgX - Punchy"
+            except TypeError: pass
         yaw = -10 if v is None else (0 if n in SPIN else v); el = 42 if n in SPIN else 6
         before = set(bpy.data.objects); f(); e = bpy.data.objects.new("yaw", None); bpy.context.collection.objects.link(e)
         for o in list(bpy.data.objects):
