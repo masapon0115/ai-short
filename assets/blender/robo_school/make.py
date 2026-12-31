@@ -56,6 +56,23 @@ def dial():                                              # 斜め上から見る
     cyl((0, 0, .1), .86, .6, PNK(), .12); cyl((0, 0, .42), .74, .06, WHT(), .02)
     for k in range(24): a = r + k * math.pi / 12; box((.86 * math.cos(a), .86 * math.sin(a), .06), (.09, .09, .44), PNK(), .035, (0, 0, a))
     a = r + math.pi / 2; box((.40 * math.cos(a), .40 * math.sin(a), .47), (.13, .55, .08), NAV(), .03, (0, 0, a - math.pi / 2))
+def knob_base(r):                                        # つまむ所（ひれ）のある大きなつまみ
+    cyl((0, 0, -.35), 1.25, .22, WHT(), .06); cyl((0, 0, -.2), 1.12, .1, NAV(), .03)
+    for k in range(11): a = math.radians(225 - k * 27); box((1.16 * math.cos(a), 1.16 * math.sin(a), -.22), (.07, .07, .05), (PNK if k > 7 else GLD)(), .02)
+    cyl((0, 0, .1), .86, .6, PNK(), .12); cyl((0, 0, .42), .74, .06, WHT(), .02)
+    for k in range(24): a = r + k * math.pi / 12; box((.86 * math.cos(a), .86 * math.sin(a), .06), (.09, .09, .44), PNK(), .035, (0, 0, a))
+    a = r + math.pi / 2; box((0, 0, .62), (.20, 1.24, .40), NAV(), .08, (0, 0, r)); box((.50 * math.cos(a), .50 * math.sin(a), .83), (.09, .22, .03), GLD(), .012, (0, 0, r))
+def hand_on(r):                                          # ひれを両がわからはさむ手
+    for q in (-1, 1):
+        x = q * .20; box((x * math.cos(r), x * math.sin(r), .72), (.14, .30, .40), WHT(), .06, (0, 0, r)); x = q * .17; box((x * math.cos(r), x * math.sin(r), .95), (.18, .26, .16), WHT(), .06, (0, 0, r))
+    cyl((0, 0, 1.07), .24, .15, WHT(), .05); torus((0, 0, 1.16), .2, .035, PNK()); ball((0, 0, 1.28), .2, YEL())
+ROT = lambda: math.radians(-float(os.environ.get("ROT", "0")))
+@part(3.2)
+def knob(): knob_base(ROT())
+@part(3.2)
+def knobh(): knob_base(ROT()); hand_on(ROT())
+@part(3.2)
+def hand(): hand_on(ROT())
 @part(4.0)
 def fridge():
     rbox((0, 0, 0), (1.7, 1.3, 3.0), C("ice", (.55, .80, .92)), .18); rbox((0, -.64, .75), (1.55, .12, 1.25), WHT(), .1); rbox((0, -.64, -.68), (1.55, .12, 1.45), WHT(), .1)
@@ -70,8 +87,9 @@ def onion():
     m = C("oni", (.80, .42, .10)); o = ball((0, 0, 0), .85, m); o.scale = (1, 1, .9)
     for k in range(10): a = k * math.pi / 5; tube([(.12 * math.cos(a), .12 * math.sin(a), .84), (.80 * math.cos(a), .80 * math.sin(a), .25), (.80 * math.cos(a), .80 * math.sin(a), -.25), (.1 * math.cos(a), .1 * math.sin(a), -.77)], .018, C("oni2", (.50, .20, .03)))
     [tube([(0, 0, .75), (q * .1, 0, 1.0), (q * .28, 0, 1.2)], .06, C("leaf", (.10, .50, .15))) for q in (-1, 0, 1)]
-# 向きを変えて何枚も描く： 名前@開始:終了:きざみ（度）。dial は回転角
+# 向きを変えて何枚も描く： 名前@開始:終了:きざみ（度）。dial・knob・knobh（手つき）・hand は回転角
 import itertools
+SPIN = ("dial", "knob", "knobh", "hand")
 names = list(P) if A[1] == "all" else A[1].split(",")
 for spec in names:
     n, _, rg = spec.partition("@"); vals = [None]
@@ -80,11 +98,11 @@ for spec in names:
     for v in vals:
         tag = n if v is None else "%s_%+03d" % (n, v)
         if v is not None and os.path.exists(os.path.join(OUT, tag + ".png")): continue
-        if n == "dial" and v is not None: os.environ["ROT"] = str(v)
+        if n in SPIN and v is not None: os.environ["ROT"] = str(v)
         px = int(sz * pp); reset(px, px, SMP); studio(1.15, (0, 0, 0)); sc = bpy.context.scene; sc.render.threads_mode = "FIXED"; sc.render.threads = int(os.environ.get("TH", "2"))
         try: sc.view_settings.look = "AgX - Punchy"
         except TypeError: pass
-        yaw = -10 if v is None else (0 if n == "dial" else v); el = 42 if n == "dial" else 6
+        yaw = -10 if v is None else (0 if n in SPIN else v); el = 42 if n in SPIN else 6
         before = set(bpy.data.objects); f(); e = bpy.data.objects.new("yaw", None); bpy.context.collection.objects.link(e)
         for o in list(bpy.data.objects):
             if o not in before and o is not e and o.parent is None: o.parent = e
