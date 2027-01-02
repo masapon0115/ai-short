@@ -1,14 +1,16 @@
 """点数くらべ：目盛り付きガラス管2本。中の棒の高さ＝点数（0〜100の正しい比率）。A,B を変えれば使い回せる"""
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from _common import *
-A, B = 65, 61
+A, B = float(os.environ.get("A", 65)), float(os.environ.get("B", 61))   # 点数。SWAP=1 で色を入れかえる
 out, w, h, s = args(); reset(w, h, s); studio(1.0, (0, 0, 1.6))
 H = 3.4                                              # 100点の高さ
 box((0, 0, -.14), (6.4, 2.3, .28), BLACK(), .1)
 box((0, 0, .012), (6.0, 1.95, .03), DARKMETAL(), .012)
 for x in (-3.0, 3.0):
     for y in (-.95, .95): screw((x * .96, y * .9, .04), .05)
-for x, v, m in ((-1.45, A, AMBER()), (1.45, B, mat("silver", (.50, .60, .70), 1, .2, bump=.08, scale=(1, 1, 10)))):
+MA, MB = AMBER(), mat("silver", (.50, .60, .70), 1, .2, bump=.08, scale=(1, 1, 10))
+if os.environ.get("SWAP"): MA, MB = MB, MA
+for x, v, m in ((-1.45, A, MA), (1.45, B, MB)):
     z0 = .34
     cyl((x, 0, .13), .82, .22, STEEL(), .04); cyl((x, 0, .28), .68, .12, GUN(), .03)
     for k in range(8):
